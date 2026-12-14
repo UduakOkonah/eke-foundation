@@ -1,0 +1,52 @@
+
+.eke-dashboard {
+  font-family: "DM Sans", sans-serif;
+}
+.eke-sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 45;
+  display: flex;
+  width: 268px;
+  flex-direction: column;
+  background: #10243F;
+  color: white;
+  transition: transform 220ms ease;
+}
+.eke-side-link {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  border-radius: 12px;
+  padding: 12px 13px;
+  color: rgb(255 255 255 / 58%);
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  transition: color 160ms ease, background 160ms ease;
+}
+.eke-side-link:hover {
+  background: rgb(255 255 255 / 7%);
+  color: white;
+}
+.eke-side-link-active {
+  background: rgb(0 128 128 / 25%);
+  color: #8DCECA;
+  box-shadow: inset 3px 0 #008080;
+}
+.eke-sidebar-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgb(7 20 36 / 55%);
+  backdrop-filter: blur(2px);
+}
+@media (max-width: 1023px) {
+  .eke-sidebar {
+    transform: translateX(-100%);
+  }
+  .eke-sidebar.eke-sidebar-open {
+    transform: translateX(0);
+  }
+}
