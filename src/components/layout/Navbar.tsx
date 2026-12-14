@@ -31,7 +31,7 @@ function Navbar() {
           aria-label="Empowering Kingdom Entrepreneurs home"
         >
           <img
-            src="/images/ame-zion-logo.png"
+            src={`${import.meta.env.BASE_URL}images/ame-zion-logo.png`}
             alt="A.M.E. Zion Church logo"
             className="h-12 w-12 object-contain"
           />

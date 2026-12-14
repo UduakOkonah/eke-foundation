@@ -133,7 +133,7 @@ function ContactPage() {
           >
             <div className="relative overflow-hidden rounded-[2rem] rounded-br-[6rem]">
               <img
-                src="/images/contact.jpeg"
+                 src={`${import.meta.env.BASE_URL}images/contact.jpeg`}
                 alt="People connecting and having a conversation"
                 className="h-[330px] w-full object-cover sm:h-[390px]"
                 fetchPriority="high"
@@ -320,7 +320,7 @@ function ContactPage() {
             className="relative overflow-hidden rounded-[2rem] bg-brand-navy"
           >
             <img
-              src="/images/about.jpeg"
+               src={`${import.meta.env.BASE_URL}images/about.jpeg`}
               alt="A welcoming community gathering space"
               loading="lazy"
               className="h-[320px] w-full object-cover opacity-75 sm:h-[390px]"
@@ -338,15 +338,15 @@ function ContactPage() {
                 A.M.E. Zion Church, Cross River State, Nigeria.
               </p>
 
-              <a
-                href="https://www.google.com/maps/search/?api=1&query=Diamond+Hill%2C+Calabar%2C+Cross+River+State%2C+Nigeria"
-                target="_blank"
-                rel="noreferrer"
-                className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-brand-navy transition-all hover:-translate-y-1 hover:bg-brand-navy hover:text-white"
-              >
-                Get Directions
-                <ArrowUpRight size={17} />
-              </a>
+<a
+  href="https://www.google.com/maps/search/?api=1&query=Diamond+Hill%2C+Calabar%2C+Cross+River+State%2C+Nigeria"
+  target="_blank"
+  rel="noopener noreferrer"
+  className="mt-6 inline-flex items-center gap-2 rounded-full bg-brand-gold px-6 py-3 text-sm font-bold text-brand-navy transition-all duration-300 hover:-translate-y-1 hover:bg-brand-navy hover:text-white"
+>
+  Get Directions
+  <ArrowUpRight size={17} />
+</a>
             </div>
           </motion.div>
         </div>

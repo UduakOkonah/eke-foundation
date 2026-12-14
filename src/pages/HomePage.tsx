@@ -228,7 +228,7 @@ function HomePage() {
           <motion.div {...revealProps} className="relative">
             <div className="relative overflow-hidden rounded-[2rem]">
               <img
-                src="/images/hero.jpeg"
+               src={`${import.meta.env.BASE_URL}images/hero.jpeg`}
                 alt="A community coming together"
                 loading="lazy"
                 className="h-[390px] w-full object-cover sm:h-[470px]"

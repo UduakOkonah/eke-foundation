@@ -54,37 +54,26 @@ function AppContent() {
 
       <main>
         <Routes>
-          {/* Home */}
           <Route path="/" element={<HomePage />} />
-
-          {/* Programmes */}
           <Route path="/programmes" element={<ProgrammesPage />} />
-
-          {/* Contact */}
           <Route path="/contact" element={<ContactPage />} />
-
-          {/* Applications */}
           <Route path="/apply" element={<ApplyPage />} />
 
-          {/* Student Dashboard */}
           <Route
             path="/student-dashboard"
             element={<StudentDashboard />}
           />
 
-          {/* Instructor Dashboard */}
           <Route
             path="/instructor-dashboard"
             element={<InstructorDashboard />}
           />
 
-          {/* Admin Dashboard */}
           <Route
             path="/admin-dashboard"
             element={<AdminDashboard />}
           />
 
-          {/* 404 Page */}
           <Route
             path="*"
             element={
@@ -105,7 +94,7 @@ function AppContent() {
 
                   <Link
                     to="/"
-                    className="mt-8 inline-flex items-center justify-center rounded-full bg-brand-navy px-7 py-3.5 font-bold !text-white transition hover:-translate-y-1 hover:bg-brand-teal"
+                    className="mt-8 inline-flex items-center justify-center rounded-full bg-brand-gold px-7 py-3.5 font-bold text-brand-navy transition hover:-translate-y-1 hover:bg-brand-navy hover:text-white"
                   >
                     Return Home
                   </Link>
@@ -123,7 +112,7 @@ function AppContent() {
 
 function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <AppContent />
     </BrowserRouter>
   )
