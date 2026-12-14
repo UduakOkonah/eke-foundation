@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
-  base: '/eke-foundation/',
+  base: '/',
   plugins: [
     react(),
     tailwindcss(),
