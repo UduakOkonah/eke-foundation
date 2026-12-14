@@ -54,26 +54,37 @@ function AppContent() {
 
       <main>
         <Routes>
+          {/* Home */}
           <Route path="/" element={<HomePage />} />
+
+          {/* Programmes */}
           <Route path="/programmes" element={<ProgrammesPage />} />
+
+          {/* Contact */}
           <Route path="/contact" element={<ContactPage />} />
+
+          {/* Applications */}
           <Route path="/apply" element={<ApplyPage />} />
 
+          {/* Student Dashboard */}
           <Route
             path="/student-dashboard"
             element={<StudentDashboard />}
           />
 
+          {/* Instructor Dashboard */}
           <Route
             path="/instructor-dashboard"
             element={<InstructorDashboard />}
           />
 
+          {/* Admin Dashboard */}
           <Route
             path="/admin-dashboard"
             element={<AdminDashboard />}
           />
 
+          {/* 404 Page */}
           <Route
             path="*"
             element={
@@ -112,7 +123,7 @@ function AppContent() {
 
 function App() {
   return (
-    <BrowserRouter basename={import.meta.env.BASE_URL}>
+    <BrowserRouter>
       <AppContent />
     </BrowserRouter>
   )
