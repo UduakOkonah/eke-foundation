@@ -15,17 +15,13 @@ import {
   Menu,
   X,
   ChevronDown,
-  TrendingUp,
-  Clock,
   CheckCircle2,
   AlertCircle,
-  MoreHorizontal,
   Download,
   Eye,
   ShieldCheck,
   Plus,
-  Filter,
-  CalendarDays,
+
 } from 'lucide-react'
 
 type ApplicationStatus =
@@ -277,8 +273,6 @@ export default function AdminDashboard() {
     setShowAddInstructor(false)
     setNotice('Demo instructor added to the local preview.')
   }
-
-  const activeNav = navigation.find((item) => item.label === activeTab)
 
   const applicationCounts = {
     Submitted: applications.filter((a) => a.status === 'Submitted').length,
