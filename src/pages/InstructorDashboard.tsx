@@ -18,7 +18,6 @@ import {
   X,
   Search,
   ChevronDown,
-  Download,
 } from 'lucide-react'
 
 type AttendanceStatus = 'Present' | 'Absent' | 'Late'
