@@ -15,9 +15,12 @@ import HomePage from './pages/HomePage'
 import ProgrammesPage from './pages/ProgrammesPage'
 import ContactPage from './pages/ContactPage'
 import ApplyPage from './pages/ApplyPage'
+import TrackApplicationPage from './pages/TrackApplicationPage'
+
 import StudentDashboard from './pages/StudentDashboard'
 import InstructorDashboard from './pages/InstructorDashboard'
 import AdminDashboard from './pages/AdminDashboard'
+import MentorDashboard from './pages/MentorDashboard'
 
 function ScrollToTop() {
   const { pathname, hash } = useLocation()
@@ -44,7 +47,8 @@ function AppContent() {
   const isDashboard =
     pathname === '/student-dashboard' ||
     pathname === '/instructor-dashboard' ||
-    pathname === '/admin-dashboard'
+    pathname === '/admin-dashboard' ||
+    pathname === '/mentor-dashboard'
 
   return (
     <>
@@ -54,17 +58,15 @@ function AppContent() {
 
       <main>
         <Routes>
-          {/* Home */}
+          {/* Public Pages */}
           <Route path="/" element={<HomePage />} />
-
-          {/* Programmes */}
           <Route path="/programmes" element={<ProgrammesPage />} />
-
-          {/* Contact */}
           <Route path="/contact" element={<ContactPage />} />
-
-          {/* Applications */}
           <Route path="/apply" element={<ApplyPage />} />
+          <Route
+            path="/track-application"
+            element={<TrackApplicationPage />}
+          />
 
           {/* Student Dashboard */}
           <Route
@@ -82,6 +84,12 @@ function AppContent() {
           <Route
             path="/admin-dashboard"
             element={<AdminDashboard />}
+          />
+
+          {/* Mentor/Employer Dashboard */}
+          <Route
+            path="/mentor-dashboard"
+            element={<MentorDashboard />}
           />
 
           {/* 404 Page */}

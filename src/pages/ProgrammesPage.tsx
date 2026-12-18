@@ -302,17 +302,16 @@ function ProgrammesPage() {
                 transition={{ duration: 0.8, delay: 0.5 }}
                 className="mt-8 flex flex-wrap gap-4"
               >
-              <Link
-                to="/apply"
-                className="group inline-flex items-center gap-3 rounded-full bg-brand-gold px-7 py-4 text-sm font-extrabold text-brand-navy shadow-lg shadow-black/10 transition-all duration-300 hover:-translate-y-1 hover:bg-brand-navy hover:text-white"
-              >
-                Apply to EKE
-                <ArrowUpRight
-                  size={18}
-                  className="transition-transform group-hover:translate-x-1 group-hover:-translate-y-1"
-                />
-              </Link>
-
+                <Link
+                  to="/apply"
+                  className="group inline-flex items-center gap-3 rounded-full bg-brand-navy px-7 py-4 text-sm font-extrabold !text-white shadow-lg shadow-black/10 transition-all duration-300 hover:-translate-y-1 hover:bg-brand-gold hover:!text-white"
+                >
+                  Apply to EKE
+                  <ArrowUpRight
+                    size={18}
+                    className="!text-white transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1"
+                  />
+                </Link>
                 <a
                   href="#course-structure"
                   className="inline-flex items-center gap-3 rounded-full border border-white/30 px-7 py-4 text-sm font-bold text-white transition-all duration-300 hover:border-brand-teal hover:bg-brand-teal/20"
@@ -396,14 +395,16 @@ function ProgrammesPage() {
               the right guidance to build sustainable livelihoods.
             </p>
             <p className="mt-3 leading-8 text-slate-600">
-              Our programme brings together Bible Class, career development
-              and practical skills training to support the whole learner.
+              Our programme brings together Bible Class,
+              career development and practical skills training to support
+              the whole learner. We welcome learners from every Christian
+              denomination and people from other faith backgrounds.
             </p>
           </motion.div>
 
           <motion.div {...revealProps} className="relative">
             <img
-              src="https://files.aimsric.org/uploads/web/team_images/1765833440396225988_blob"
+              src="/images/about.jpeg"
               alt="EKE vocational learning and skills development programme"
               loading="lazy"
               className="h-[320px] w-full rounded-[2rem] object-cover shadow-2xl sm:h-[390px]"
@@ -439,11 +440,12 @@ function ProgrammesPage() {
             </h2>
             <p className="mt-4 leading-8 text-slate-600">
               Every learner participates in three course areas, combining
-              spiritual growth, career development and practical skills.
+              faith and character formation, career development and practical
+              skills training.
             </p>
           </motion.div>
 
-          {/* COMPULSORY COURSE */}
+          {/* FAITH & CHARACTER FORMATION */}
           <motion.div
             {...revealProps}
             className="relative mt-10 overflow-hidden rounded-[1.7rem] bg-[#10243F] p-7 text-white shadow-xl sm:p-9"
@@ -462,7 +464,7 @@ function ProgrammesPage() {
                       Course 01
                     </span>
                     <span className="rounded-full border border-brand-gold/40 bg-brand-gold/10 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-brand-gold">
-                      Compulsory
+                      Core Programme Component
                     </span>
                   </div>
 
@@ -470,8 +472,15 @@ function ProgrammesPage() {
                     Bible Class
                   </h3>
                   <p className="mt-2 text-sm leading-7 text-white/70">
-                    A shared learning experience centred on biblical
-                    teachings, spiritual growth and values for everyday life.
+                    An inclusive learning experience exploring biblical
+                    teachings, positive values, integrity, compassion, service
+                    and personal responsibility. Sessions encourage reflection,
+                    mutual understanding and respect for different beliefs.
+                  </p>
+                  <p className="mt-3 text-sm font-medium leading-7 text-brand-gold">
+                    Open to learners from every Christian denomination and
+                    other faith backgrounds. No learner is required to change
+                    or profess a particular faith.
                   </p>
                 </div>
               </div>
@@ -572,14 +581,6 @@ function ProgrammesPage() {
               Delivered at Diamond Hill, Calabar
             </div>
           </div>
-
-          <motion.p
-            {...revealProps}
-            className="mt-9 rounded-xl border border-brand-gold/30 bg-white px-5 py-4 text-center text-xs leading-6 text-slate-500"
-          >
-            The options displayed represent the current testing catalogue.
-            Final course offerings remain subject to EKE review and approval.
-          </motion.p>
         </div>
       </section>
 
@@ -896,17 +897,16 @@ function ProgrammesPage() {
               first step towards your learning journey.
             </p>
           </div>
-
-        <Link
-          to="/apply"
-          className="group inline-flex shrink-0 items-center gap-3 rounded-full bg-brand-gold px-8 py-4 text-sm font-extrabold text-brand-navy shadow-xl transition-all duration-300 hover:-translate-y-1 hover:bg-brand-navy hover:text-white"
-        >
-          Apply Now
-          <ArrowUpRight
-            size={19}
-            className="transition-transform group-hover:translate-x-1 group-hover:-translate-y-1"
-          />
-        </Link>
+            <Link
+              to="/apply"
+              className="group inline-flex shrink-0 items-center gap-3 rounded-full bg-brand-navy px-8 py-4 text-sm font-extrabold !text-white shadow-xl transition-all duration-300 hover:-translate-y-1 hover:bg-brand-gold hover:!text-white"
+            >
+              Apply Now
+              <ArrowUpRight
+                size={19}
+                className="!text-white transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1"
+              />
+            </Link>
         </div>
       </section>
     </main>

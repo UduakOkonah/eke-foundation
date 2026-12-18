@@ -9,9 +9,11 @@ import {
   ShieldCheck,
   Sparkles,
   Users,
-  Church,
   Target,
   HandHeart,
+  Handshake,
+  CalendarDays,
+  Clock3,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
@@ -19,9 +21,9 @@ const values = [
   {
     icon: Heart,
     number: '01',
-    title: 'Faith at the Centre',
+    title: 'Faith and Purpose',
     description:
-      'Our foundation is rooted in Christian values, encouraging integrity, purpose, discipline and a life guided by faith.',
+      'We are motivated by faith and guided by integrity, purpose, discipline and a commitment to helping people reach their potential.',
   },
   {
     icon: Lightbulb,
@@ -47,10 +49,10 @@ const values = [
 ]
 
 const commitments = [
-  'A welcoming environment where young people can grow.',
-  'Faith-centred personal and character development.',
-  'An emphasis on practical opportunity and independence.',
-  'Encouragement, guidance and a commitment to meaningful progress.',
+  'A welcoming environment where young people from different backgrounds can grow.',
+  'Faith inspired values, character formation and personal development.',
+  'An emphasis on practical opportunity, employability and independence.',
+  'Guidance, encouragement and a commitment to meaningful progress.',
 ]
 
 const reveal = {
@@ -99,12 +101,12 @@ function HomePage() {
             <div className="inline-flex items-center gap-2 rounded-full border border-brand-teal/15 bg-white px-4 py-2 shadow-sm">
               <span className="h-2 w-2 rounded-full bg-brand-teal" />
               <span className="text-[10px] font-extrabold uppercase tracking-[0.17em] text-brand-teal sm:text-xs">
-                Faith. Empowerment. Transformation.
+                Faith. Skills. Purpose.
               </span>
             </div>
 
             <h1 className="mt-8 font-heading text-[2.8rem] font-extrabold leading-[1.08] tracking-[-0.055em] text-brand-navy sm:text-6xl lg:text-[4.6rem]">
-              A future shaped by faith,
+              A future shaped by purpose,
               <span className="relative mt-2 block text-brand-teal">
                 strengthened by opportunity.
                 <motion.span
@@ -119,8 +121,9 @@ function HomePage() {
             <p className="mt-9 max-w-xl text-base leading-8 text-slate-600 sm:text-lg">
               We believe every young person has the potential to build a
               meaningful future. Empowering Kingdom Entrepreneurs exists
-              to nurture that potential through faith, personal development
-              and access to practical opportunities.
+              to nurture that potential through faith inspired values,
+              personal development, practical skills and access to
+              meaningful opportunities.
             </p>
 
             <div className="mt-9 flex flex-col gap-4 sm:flex-row">
@@ -146,11 +149,11 @@ function HomePage() {
 
             <div className="mt-12 flex items-center gap-4 border-t border-slate-200 pt-6">
               <div className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-teal/10 text-brand-teal">
-                <Church size={21} />
+                <Handshake size={21} />
               </div>
               <div>
                 <p className="text-sm font-bold text-brand-navy">
-                  An initiative of the A.M.E. Zion Church
+                  In partnership with A.M.E. Zion Church
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
                   Diamond Hill, Calabar, Nigeria
@@ -159,7 +162,7 @@ function HomePage() {
             </div>
           </motion.div>
 
-          {/* Hero visual */}
+          {/* HERO VISUAL */}
           <motion.div
             initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.92, y: 25 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -176,11 +179,12 @@ function HomePage() {
                   className="h-[420px] w-full object-cover sm:h-[530px]"
                   fetchPriority="high"
                 />
+
                 <div className="absolute inset-0 bg-gradient-to-t from-brand-navy/90 via-brand-navy/10 to-transparent" />
 
                 <div className="absolute bottom-0 left-0 right-0 p-7 text-white sm:p-9">
                   <span className="text-xs font-bold uppercase tracking-[0.2em] text-brand-gold">
-                    Our vision
+                    Our Vision
                   </span>
                   <h2 className="mt-3 max-w-sm font-heading text-2xl font-extrabold leading-snug sm:text-3xl">
                     Empowering people. Strengthening communities.
@@ -228,7 +232,7 @@ function HomePage() {
           <motion.div {...revealProps} className="relative">
             <div className="relative overflow-hidden rounded-[2rem]">
               <img
-               src={`${import.meta.env.BASE_URL}images/hero.jpeg`}
+                src={`${import.meta.env.BASE_URL}images/hero.jpeg`}
                 alt="A community coming together"
                 loading="lazy"
                 className="h-[390px] w-full object-cover sm:h-[470px]"
@@ -237,13 +241,13 @@ function HomePage() {
             </div>
 
             <div className="absolute -bottom-6 right-5 max-w-[250px] rounded-2xl bg-brand-navy p-6 text-white shadow-xl sm:-right-5 sm:max-w-[280px]">
-              <Church className="text-brand-gold" size={27} />
+              <Handshake className="text-brand-gold" size={27} />
               <p className="mt-4 font-heading text-lg font-extrabold">
-                Rooted in faith. Focused on people.
+                Independent in purpose. Stronger through partnership.
               </p>
               <p className="mt-2 text-xs leading-6 text-white/65">
-                A church-owned initiative with a vision for meaningful
-                community development.
+                Working with churches, organisations and communities
+                to create opportunities for young people.
               </p>
             </div>
           </motion.div>
@@ -256,10 +260,12 @@ function HomePage() {
             </h2>
 
             <p className="mt-6 text-base leading-8 text-slate-600">
-              Empowering Kingdom Entrepreneurs (EKE) is a church-owned,
-              faith-centred academy initiative of the African Methodist
-              Episcopal Zion Church, based at Diamond Hill, Calabar,
-              Nigeria.
+              Empowering Kingdom Entrepreneurs (EKE) is an independent,
+              faith motivated empowerment initiative founded to help
+              young people build purposeful and sustainable futures.
+              Based in Diamond Hill, Calabar, Nigeria, EKE works in
+              partnership with local churches and community organisations
+              to expand access to development opportunities.
             </p>
 
             <p className="mt-4 text-base leading-8 text-slate-600">
@@ -272,6 +278,13 @@ function HomePage() {
               We see empowerment as more than acquiring knowledge. It is
               about developing the confidence, values and capacity to
               create opportunities and make a positive difference.
+            </p>
+
+            <p className="mt-4 text-sm leading-7 text-slate-500">
+              Our partnership with A.M.E. Zion Church, Diamond Hill,
+              supports our work through collaboration and a shared
+              commitment to community development. EKE remains an
+              independent initiative.
             </p>
 
             <Link
@@ -358,7 +371,7 @@ function HomePage() {
             <span className="section-label">Who We Serve</span>
 
             <h2 className="mt-6 font-heading text-3xl font-extrabold leading-tight text-brand-navy sm:text-4xl">
-              Investing in the next generation of kingdom builders.
+              Investing in the next generation of changemakers.
             </h2>
 
             <p className="mt-6 leading-8 text-slate-600">
@@ -369,9 +382,9 @@ function HomePage() {
             </p>
 
             <p className="mt-4 leading-8 text-slate-600">
-              We want to create an environment where ambition is
-              encouraged, character is nurtured and every learner is
-              treated with dignity and respect.
+              We welcome young people from different religious and
+              cultural backgrounds. Our learning environment encourages
+              ambition, character, mutual respect and equal opportunity.
             </p>
 
             <Link
@@ -386,10 +399,7 @@ function HomePage() {
             </Link>
           </motion.div>
 
-          <motion.div
-            {...revealProps}
-            className="relative"
-          >
+          <motion.div {...revealProps} className="relative">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-4 pt-12">
                 <img
@@ -398,6 +408,7 @@ function HomePage() {
                   loading="lazy"
                   className="h-52 w-full rounded-2xl object-cover shadow-lg sm:h-64"
                 />
+
                 <div className="rounded-2xl bg-brand-gold p-5 text-brand-navy sm:p-7">
                   <Users size={27} />
                   <p className="mt-4 font-heading text-2xl font-extrabold">
@@ -419,6 +430,7 @@ function HomePage() {
                     Growth that reaches beyond the classroom.
                   </p>
                 </div>
+
                 <img
                   src="https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=700&q=85"
                   alt="Students working together"
@@ -427,6 +439,97 @@ function HomePage() {
                 />
               </div>
             </div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* APPLICATION & PROGRAMME TIMELINE */}
+      <section className="section-padding relative overflow-hidden bg-[#F4F6F9]">
+        <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full border border-brand-teal/10" />
+        <div className="pointer-events-none absolute -bottom-24 -left-24 h-80 w-80 rounded-full border border-brand-gold/15" />
+
+        <div className="container-shell relative">
+          <motion.div
+            {...revealProps}
+            className="mx-auto max-w-3xl text-center"
+          >
+            <span className="section-label">Application and Programme Timeline</span>
+            <h2 className="mt-6 font-heading text-3xl font-extrabold leading-tight text-brand-navy sm:text-4xl lg:text-5xl">
+              Your journey starts here.
+            </h2>
+            <p className="mt-5 leading-8 text-slate-600">
+              Take the first step towards building your skills, developing
+              your potential and creating new opportunities. Here are the
+              key dates for the 2027 EKE programme.
+            </p>
+          </motion.div>
+
+          <motion.div
+            variants={stagger}
+            initial={shouldReduceMotion ? false : 'hidden'}
+            whileInView="visible"
+            viewport={{ once: true, amount: 0.2 }}
+            className="mx-auto mt-12 grid max-w-4xl gap-6 md:grid-cols-2"
+          >
+            <motion.article
+              variants={reveal}
+              className="rounded-[1.75rem] border border-brand-teal/10 bg-white p-7 shadow-lg shadow-brand-navy/5 sm:p-9"
+            >
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-teal/10 text-brand-teal">
+                <CalendarDays size={27} />
+              </div>
+              <p className="mt-7 text-xs font-extrabold uppercase tracking-[0.18em] text-brand-teal">
+                Application Period
+              </p>
+              <h3 className="mt-3 font-heading text-3xl font-extrabold text-brand-navy sm:text-4xl">
+                6–27 January
+              </h3>
+              <p className="mt-1 text-sm font-semibold text-slate-500">2027</p>
+              <p className="mt-5 leading-7 text-slate-600">
+                Applications open on 6 January and close on 27 January 2027.
+                Submit your application within this period to be considered
+                for the programme.
+              </p>
+            </motion.article>
+
+            <motion.article
+              variants={reveal}
+              className="rounded-[1.75rem] bg-brand-navy p-7 text-white shadow-xl shadow-brand-navy/15 sm:p-9"
+            >
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-gold/15 text-brand-gold">
+                <Clock3 size={27} />
+              </div>
+              <p className="mt-7 text-xs font-extrabold uppercase tracking-[0.18em] text-brand-gold">
+                Training Duration
+              </p>
+              <h3 className="mt-3 font-heading text-3xl font-extrabold sm:text-4xl">
+                3 Months
+              </h3>
+              <p className="mt-2 text-sm font-semibold text-white/65">
+                1 February – 30 April 2027
+              </p>
+              <p className="mt-5 leading-7 text-white/75">
+                The training programme runs for three months, providing
+                learners with a focused period of learning, practical
+                development and personal growth.
+              </p>
+            </motion.article>
+          </motion.div>
+
+          <motion.div {...revealProps} className="mt-10 text-center">
+            <p className="mb-5 text-sm font-semibold text-slate-600">
+              Ready to take the next step?
+            </p>
+            <Link
+              to="/apply"
+              className="group inline-flex items-center justify-center gap-3 rounded-full bg-brand-teal px-8 py-4 text-sm font-extrabold !text-white shadow-lg shadow-brand-teal/15 transition-all duration-300 hover:-translate-y-1 hover:bg-brand-navy"
+            >
+              Apply Now
+              <ArrowRight
+                size={18}
+                className="transition-transform group-hover:translate-x-1"
+              />
+            </Link>
           </motion.div>
         </div>
       </section>
@@ -462,7 +565,7 @@ function HomePage() {
               <div className="absolute inset-0 bg-gradient-to-t from-brand-navy/90 via-transparent to-transparent" />
               <div className="absolute bottom-0 p-8 text-white sm:p-10">
                 <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand-gold">
-                  The EKE commitment
+                  The EKE Commitment
                 </p>
                 <h3 className="mt-3 max-w-md font-heading text-2xl font-extrabold leading-snug sm:text-3xl">
                   Helping people grow into their potential and beyond.
@@ -505,6 +608,55 @@ function HomePage() {
         </div>
       </section>
 
+      {/* PARTNERSHIPS */}
+      <section className="section-padding bg-[#F4F6F9]">
+        <div className="container-shell">
+          <motion.div
+            {...revealProps}
+            className="mx-auto max-w-3xl text-center"
+          >
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-gold/20 text-brand-navy">
+              <Handshake size={29} />
+            </div>
+
+            <span className="mt-6 inline-block section-label">
+              Partnerships and Collaboration
+            </span>
+
+            <h2 className="mt-5 font-heading text-3xl font-extrabold leading-tight text-brand-navy sm:text-4xl">
+              Better opportunities are built together.
+            </h2>
+
+            <p className="mt-5 leading-8 text-slate-600">
+              We believe meaningful community development requires
+              collaboration. EKE welcomes partnerships with churches,
+              businesses, educational institutions, non-profit
+              organisations, professionals and individuals who share
+              a commitment to youth empowerment.
+            </p>
+
+            <p className="mt-4 leading-8 text-slate-600">
+              Through skills training, mentorship, resources, funding
+              and professional expertise, partners can help create
+              opportunities and support the next generation.
+            </p>
+
+            <p className="mt-4 text-sm leading-7 text-slate-500">
+              Our partnership with A.M.E. Zion Church, Diamond Hill,
+              is part of our commitment to collaborative community
+              development. EKE remains an independent initiative.
+            </p>
+            <Link
+              to="/contact"
+              className="mt-8 inline-flex items-center justify-center gap-3 rounded-full bg-brand-gold px-7 py-4 text-sm font-bold text-brand-navy transition-all duration-300 hover:-translate-y-1 hover:bg-brand-navy hover:!text-white"
+            >
+              Explore Partnership Opportunities
+              <ArrowUpRight size={18} />
+            </Link>
+          </motion.div>
+        </div>
+      </section>
+
       {/* FINAL CTA */}
       <section className="relative overflow-hidden bg-brand-teal">
         <div className="pointer-events-none absolute -right-20 -top-32 h-80 w-80 rounded-full border border-white/15" />
@@ -513,7 +665,7 @@ function HomePage() {
         <div className="container-shell relative flex flex-col items-start justify-between gap-9 py-16 sm:py-20 lg:flex-row lg:items-center">
           <motion.div {...revealProps} className="max-w-2xl">
             <span className="text-xs font-extrabold uppercase tracking-[0.2em] text-white/70">
-              Be part of the vision
+              Be Part of the Vision
             </span>
 
             <h2 className="mt-4 font-heading text-3xl font-extrabold leading-tight text-white sm:text-4xl lg:text-5xl">
@@ -522,8 +674,8 @@ function HomePage() {
 
             <p className="mt-5 max-w-xl leading-8 text-white/80">
               Discover what Empowering Kingdom Entrepreneurs stands for,
-              explore the academy and connect with us as we work towards
-              a future of growth and meaningful impact.
+              explore the academy and connect with us as a learner,
+              supporter or potential partner.
             </p>
           </motion.div>
 
@@ -536,7 +688,7 @@ function HomePage() {
           >
             <Link
               to="/programmes"
-              className="inline-flex items-center justify-center gap-3 rounded-full bg-white px-7 py-4 text-sm font-extrabold text-brand-navy transition-all hover:-translate-y-1 hover:bg-brand-gold"
+              className="inline-flex items-center justify-center gap-3 rounded-full bg-brand-gold px-7 py-4 text-sm font-extrabold text-brand-navy transition-all hover:-translate-y-1 hover:bg-brand-navy hover:!text-white"
             >
               Explore Programmes
               <ArrowRight size={18} />
@@ -546,7 +698,7 @@ function HomePage() {
               to="/contact"
               className="inline-flex items-center justify-center gap-3 rounded-full border border-white/40 px-7 py-4 text-sm font-bold text-white transition-all hover:bg-white/10"
             >
-              Contact EKE
+              Partner With EKE
               <ArrowUpRight size={18} />
             </Link>
           </motion.div>

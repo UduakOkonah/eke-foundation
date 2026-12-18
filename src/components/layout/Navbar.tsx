@@ -1,3 +1,4 @@
+
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Link, NavLink } from 'react-router-dom'
@@ -30,11 +31,10 @@ function Navbar() {
           className="flex items-center gap-3"
           aria-label="Empowering Kingdom Entrepreneurs home"
         >
-          <img
-            src={`${import.meta.env.BASE_URL}images/ame-zion-logo.png`}
-            alt="A.M.E. Zion Church logo"
-            className="h-12 w-12 object-contain"
-          />
+          {/* EKE branding */}
+          <div className="flex h-12 w-12 items-center justify-center rounded-full border border-brand-teal/15 bg-brand-light font-heading text-sm font-extrabold text-brand-teal">
+            EKE
+          </div>
 
           <span className="leading-tight">
             <span className="block font-heading text-sm font-extrabold tracking-tight text-brand-navy sm:text-base">
@@ -44,7 +44,7 @@ function Navbar() {
               ENTREPRENEURS
             </span>
             <span className="mt-1 block text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-              A.M.E. Zion Church Initiative
+              Faith. Skills. Purpose.
             </span>
           </span>
         </Link>
@@ -123,6 +123,10 @@ function Navbar() {
                 Apply Now
                 <ArrowUpRight size={16} />
               </Link>
+
+              <p className="mt-4 px-4 text-xs leading-6 text-slate-500">
+                In partnership with A.M.E. Zion Church, Diamond Hill.
+              </p>
             </div>
           </motion.nav>
         )}

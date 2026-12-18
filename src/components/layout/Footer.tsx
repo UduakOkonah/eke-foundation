@@ -1,8 +1,10 @@
+
 import { Link } from 'react-router-dom'
 import {
   ArrowUpRight,
   MapPin,
   MoveUpRight,
+  Handshake,
 } from 'lucide-react'
 
 const Footer = () => {
@@ -16,11 +18,10 @@ const Footer = () => {
         {/* Brand */}
         <div>
           <Link to="/" className="inline-flex items-center gap-3">
-            <img
-              src="/images/ame-zion-logo.png"
-              alt="A.M.E. Zion Church logo"
-              className="h-12 w-12 object-contain"
-            />
+            {/* Circular EKE logo */}
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-brand-gold/80 bg-white/10 font-heading text-base font-extrabold tracking-wide text-brand-gold shadow-lg">
+              EKE
+            </div>
 
             <div>
               <p className="font-heading text-sm font-extrabold">
@@ -36,10 +37,18 @@ const Footer = () => {
           </Link>
 
           <p className="mt-6 max-w-sm text-sm leading-7 text-white/65">
-            A faith-centred academy initiative of the A.M.E. Zion Church,
-            equipping young people with practical skills, character and
-            opportunities for sustainable livelihoods.
+            An independent, faith-motivated empowerment initiative
+            equipping young people with practical skills, character
+            and opportunities for sustainable livelihoods.
           </p>
+
+          <div className="mt-5 flex items-start gap-3 text-sm leading-7 text-white/65">
+            <Handshake size={19} className="mt-1 shrink-0 text-brand-gold" />
+            <p>
+              Working in partnership with A.M.E. Zion Church,
+              Diamond Hill, Calabar.
+            </p>
+          </div>
 
           <Link
             to="/about"
@@ -102,22 +111,31 @@ const Footer = () => {
         </div>
       </div>
 
-      {/* Bottom bar */}
+      {/* Independence disclaimer */}
       <div className="border-t border-white/10">
-        <div className="container-shell flex flex-col justify-between gap-4 py-6 text-xs text-white/45 sm:flex-row sm:items-center">
-          <p>
-            © {new Date().getFullYear()} Empowering Kingdom Entrepreneurs
-            Foundation. All rights reserved.
+        <div className="container-shell py-6">
+          <p className="max-w-4xl text-xs leading-6 text-white/50">
+            Empowering Kingdom Entrepreneurs Foundation is an
+            independent organisation. References to partner churches
+            do not imply ownership or control.
           </p>
 
-          <div className="flex flex-wrap items-center gap-5">
-            <span>A.M.E. Zion Church Initiative</span>
-            <Link
-              to="/contact"
-              className="transition-colors hover:text-brand-gold"
-            >
-              Contact
-            </Link>
+          {/* Bottom bar */}
+          <div className="mt-5 flex flex-col justify-between gap-4 border-t border-white/10 pt-5 text-xs text-white/45 sm:flex-row sm:items-center">
+            <p>
+              © {new Date().getFullYear()} Empowering Kingdom Entrepreneurs
+              Foundation. All rights reserved.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-5">
+              <span>Faith. Skills. Purpose.</span>
+              <Link
+                to="/contact"
+                className="transition-colors hover:text-brand-gold"
+              >
+                Contact
+              </Link>
+            </div>
           </div>
         </div>
       </div>
