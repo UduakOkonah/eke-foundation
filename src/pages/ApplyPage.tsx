@@ -144,7 +144,7 @@ export default function ApplyPage() {
       if (authMode === 'signup') {
         // Uses the origin where the form is running:
         // localhost during local testing and your production domain after deployment.
-        const emailRedirectTo = new URL('/apply', window.location.origin).toString()
+        const emailRedirectTo = 'https://eke-foundation.vercel.app/apply'
         const { data, error: authError } = await supabase.auth.signUp({
           email,
           password,
