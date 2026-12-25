@@ -21,6 +21,7 @@ import StudentDashboard from './pages/StudentDashboard'
 import InstructorDashboard from './pages/InstructorDashboard'
 import AdminDashboard from './pages/AdminDashboard'
 import MentorDashboard from './pages/MentorDashboard'
+import ProtectedRoute from './components/auth/ProtectedRoute'
 
 function ScrollToTop() {
   const { pathname, hash } = useLocation()
@@ -67,30 +68,35 @@ function AppContent() {
             path="/track-application"
             element={<TrackApplicationPage />}
           />
+          
+          {/* Protected Dashboard Pages */}
+          <Route element={<ProtectedRoute allowedRole="learner" />}>
+            <Route
+              path="/student-dashboard"
+              element={<StudentDashboard />}
+            />
+          </Route>
 
-          {/* Student Dashboard */}
-          <Route
-            path="/student-dashboard"
-            element={<StudentDashboard />}
-          />
+          <Route element={<ProtectedRoute allowedRole="instructor" />}>
+            <Route
+              path="/instructor-dashboard"
+              element={<InstructorDashboard />}
+            />
+          </Route>
 
-          {/* Instructor Dashboard */}
-          <Route
-            path="/instructor-dashboard"
-            element={<InstructorDashboard />}
-          />
+          <Route element={<ProtectedRoute allowedRole="admin" />}>
+            <Route
+              path="/admin-dashboard"
+              element={<AdminDashboard />}
+            />
+          </Route>
 
-          {/* Admin Dashboard */}
-          <Route
-            path="/admin-dashboard"
-            element={<AdminDashboard />}
-          />
-
-          {/* Mentor/Employer Dashboard */}
-          <Route
-            path="/mentor-dashboard"
-            element={<MentorDashboard />}
-          />
+          <Route element={<ProtectedRoute allowedRole="mentor" />}>
+            <Route
+              path="/mentor-dashboard"
+              element={<MentorDashboard />}
+            />
+          </Route>
 
           {/* 404 Page */}
           <Route
