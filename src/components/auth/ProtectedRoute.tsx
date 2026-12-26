@@ -16,6 +16,13 @@ const roleRoutes: Record<UserRole, string> = {
   mentor: '/mentor-dashboard',
 }
 
+const validRoles: UserRole[] = [
+  'admin',
+  'instructor',
+  'learner',
+  'mentor',
+]
+
 function ProtectedRoute({ allowedRole }: ProtectedRouteProps) {
   const [loading, setLoading] = useState(true)
   const [role, setRole] = useState<UserRole | null>(null)
@@ -23,21 +30,11 @@ function ProtectedRoute({ allowedRole }: ProtectedRouteProps) {
   useEffect(() => {
     let active = true
 
-    const loadProfile = async (session: {
-      user: { id: string }
-    } | null) => {
-      if (!active) return
-
-      if (!session) {
-        setRole(null)
-        setLoading(false)
-        return
-      }
-
+    const loadProfile = async (userId: string) => {
       const { data, error } = await supabase
         .from('profiles')
         .select('role')
-        .eq('id', session.user.id)
+        .eq('id', userId)
         .maybeSingle()
 
       if (!active) return
@@ -46,19 +43,12 @@ function ProtectedRoute({ allowedRole }: ProtectedRouteProps) {
         console.error('Unable to load user profile:', error)
         setRole(null)
       } else {
-        const validRoles: UserRole[] = [
-          'admin',
-          'instructor',
-          'learner',
-          'mentor',
-        ]
-
         const fetchedRole = data?.role
 
         setRole(
-        fetchedRole && validRoles.includes(fetchedRole as UserRole)
+          fetchedRole && validRoles.includes(fetchedRole as UserRole)
             ? (fetchedRole as UserRole)
-            : null,
+            : null
         )
       }
 
@@ -67,23 +57,42 @@ function ProtectedRoute({ allowedRole }: ProtectedRouteProps) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setLoading(true)
-      void loadProfile(session)
-    })
-
-    void supabase.auth.getSession().then(({ data, error }) => {
-      if (error) {
-        console.error('Unable to check authentication:', error)
-        if (active) {
-          setRole(null)
-          setLoading(false)
-        }
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      // Only handle events that actually affect the user's identity.
+      // Token refreshes must not unmount the dashboard.
+      if (event === 'SIGNED_OUT' || !session) {
+        setRole(null)
+        setLoading(false)
         return
       }
 
-      void loadProfile(data.session)
+      if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
+        void loadProfile(session.user.id)
+      }
     })
+
+    const checkSession = async () => {
+      const { data, error } = await supabase.auth.getSession()
+
+      if (!active) return
+
+      if (error) {
+        console.error('Unable to check authentication:', error)
+        setRole(null)
+        setLoading(false)
+        return
+      }
+
+      if (!data.session) {
+        setRole(null)
+        setLoading(false)
+        return
+      }
+
+      await loadProfile(data.session.user.id)
+    }
+
+    void checkSession()
 
     return () => {
       active = false
@@ -106,12 +115,7 @@ function ProtectedRoute({ allowedRole }: ProtectedRouteProps) {
   }
 
   if (role !== allowedRole) {
-    return (
-      <Navigate
-        to={roleRoutes[role]}
-        replace
-      />
-    )
+    return <Navigate to={roleRoutes[role]} replace />
   }
 
   return <Outlet />

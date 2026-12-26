@@ -126,6 +126,7 @@ export default function AdminDashboard() {
   const [courseCount, setCourseCount] = useState(0)
 
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -139,100 +140,109 @@ export default function AdminDashboard() {
     }).format(new Date())
   )
 
-  const loadDashboard = useCallback(async () => {
-    setLoading(true)
-    setError('')
-
-    try {
-      const {
-        data: { user },
-        error: authError,
-      } = await supabase.auth.getUser()
-
-      if (authError) throw authError
-
-      if (!user) {
-        navigate('/apply')
-        return
+  const loadDashboard = useCallback(
+    async (showInitialLoader = false) => {
+      if (showInitialLoader) {
+        setLoading(true)
+      } else {
+        setRefreshing(true)
       }
 
-      setAdminEmail(user.email ?? '')
+      setError('')
 
-      const { data: profile, error: profileError } = await supabase
-        .from('profiles')
-        .select('id, full_name, role')
-        .eq('id', user.id)
-        .maybeSingle()
+      try {
+        const {
+          data: { user },
+          error: authError,
+        } = await supabase.auth.getUser()
 
-      if (profileError) throw profileError
+        if (authError) throw authError
 
-      if (!profile || profile.role !== 'admin') {
-        setError(
-          'Administrator access is required. Your account does not currently have the admin role.'
-        )
-        setAdmin(null)
-        return
-      }
+        if (!user) {
+          navigate('/apply')
+          return
+        }
 
-      setAdmin(profile as AdminProfile)
+        setAdminEmail(user.email ?? '')
 
-      const [
-        applicationResult,
-        learnerResult,
-        instructorResult,
-        courseResult,
-      ] = await Promise.all([
-        supabase
-          .from('applications')
-          .select(
-            'id, application_number, full_name, email, phone, state, lga, education_level, employment_status, career_development_course, skills_course, skill_interests, motivation, availability, age_eligible, consent, status, decision_note, submitted_at, created_at'
+        const { data: profile, error: profileError } = await supabase
+          .from('profiles')
+          .select('id, full_name, role')
+          .eq('id', user.id)
+          .maybeSingle()
+
+        if (profileError) throw profileError
+
+        if (!profile || profile.role !== 'admin') {
+          setError(
+            'Administrator access is required. Your account does not currently have the admin role.'
           )
-          .order('created_at', { ascending: false }),
+          setAdmin(null)
+          return
+        }
 
-        supabase
-          .from('profiles')
-          .select('id', { count: 'exact', head: true })
-          .eq('role', 'learner'),
+        setAdmin(profile as AdminProfile)
 
-        supabase
-          .from('profiles')
-          .select('id', { count: 'exact', head: true })
-          .eq('role', 'instructor'),
+        const [
+          applicationResult,
+          learnerResult,
+          instructorResult,
+          courseResult,
+        ] = await Promise.all([
+          supabase
+            .from('applications')
+            .select(
+              'id, application_number, full_name, email, phone, state, lga, education_level, employment_status, career_development_course, skills_course, skill_interests, motivation, availability, age_eligible, consent, status, decision_note, submitted_at, created_at'
+            )
+            .order('created_at', { ascending: false }),
 
-        supabase
-          .from('courses')
-          .select('id', { count: 'exact', head: true }),
-      ])
+          supabase
+            .from('profiles')
+            .select('id', { count: 'exact', head: true })
+            .eq('role', 'learner'),
 
-      if (applicationResult.error) throw applicationResult.error
-      if (learnerResult.error) throw learnerResult.error
-      if (instructorResult.error) throw instructorResult.error
-      if (courseResult.error) throw courseResult.error
+          supabase
+            .from('profiles')
+            .select('id', { count: 'exact', head: true })
+            .eq('role', 'instructor'),
 
-      setApplications(
-        (applicationResult.data ?? []) as Application[]
-      )
-      setLearnerCount(learnerResult.count ?? 0)
-      setInstructorCount(instructorResult.count ?? 0)
-      setCourseCount(courseResult.count ?? 0)
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to load the administration dashboard.'
-      )
-    } finally {
-      setLoading(false)
-    }
-  }, [navigate])
+          supabase
+            .from('courses')
+            .select('id', { count: 'exact', head: true }),
+        ])
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void loadDashboard()
-    }, 0)
+        if (applicationResult.error) throw applicationResult.error
+        if (learnerResult.error) throw learnerResult.error
+        if (instructorResult.error) throw instructorResult.error
+        if (courseResult.error) throw courseResult.error
 
-    return () => window.clearTimeout(timer)
-  }, [loadDashboard])
+        setApplications(
+          (applicationResult.data ?? []) as Application[]
+        )
+        setLearnerCount(learnerResult.count ?? 0)
+        setInstructorCount(instructorResult.count ?? 0)
+        setCourseCount(courseResult.count ?? 0)
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load the administration dashboard.'
+        )
+      } finally {
+        setLoading(false)
+        setRefreshing(false)
+      }
+    },
+    [navigate]
+  )
+
+useEffect(() => {
+  const timer = window.setTimeout(() => {
+    void loadDashboard(true)
+  }, 0)
+
+  return () => window.clearTimeout(timer)
+}, [loadDashboard])
 
   const filteredApplications = useMemo(() => {
     return applications.filter((application) => {
@@ -287,14 +297,77 @@ export default function AdminDashboard() {
     setDecisionNote(application.decision_note ?? '')
   }
 
-  const saveApplicationDecision = async () => {
-    if (!selectedApplication) return
 
-    setSaving(true)
-    setError('')
-    setNotice('')
+const saveApplicationDecision = async () => {
+  if (!selectedApplication) return
 
-    try {
+  setSaving(true)
+  setError('')
+  setNotice('')
+
+  try {
+    let updatedApplication: Application
+
+    if (reviewStatus === 'Accepted') {
+      // 1. Verify or create the learner account and link it.
+      const { data: invitationData, error: invitationError } =
+        await supabase.functions.invoke('invite-learner', {
+          body: {
+            application_id: selectedApplication.id,
+          },
+        })
+
+      if (invitationError) {
+        throw new Error(
+          invitationError.message ||
+            'Unable to prepare the learner account.',
+        )
+      }
+
+      if (!invitationData?.success) {
+        throw new Error(
+          invitationData?.error ||
+            'The learner account could not be verified.',
+        )
+      }
+
+      // 2. Accept the application and create all three enrolments.
+      const { data: acceptanceData, error: acceptanceError } =
+        await supabase.rpc('admin_accept_application', {
+          p_application_id: selectedApplication.id,
+          p_decision_note: decisionNote.trim() || null,
+        })
+
+      if (acceptanceError) throw acceptanceError
+
+      if (!acceptanceData?.success) {
+        throw new Error(
+          'The application could not be accepted and enrolled.',
+        )
+      }
+
+      // 3. Refresh the application details.
+      const { data, error: refreshError } = await supabase
+        .from('applications')
+        .select(
+          'id, application_number, full_name, email, phone, state, lga, education_level, employment_status, career_development_course, skills_course, skill_interests, motivation, availability, age_eligible, consent, status, decision_note, submitted_at, created_at'
+        )
+        .eq('id', selectedApplication.id)
+        .single()
+
+      if (refreshError) throw refreshError
+
+      updatedApplication = data as Application
+
+      const invitationMessage = invitationData.invitation_sent
+        ? ' A learner invitation has been sent.'
+        : ' An existing learner account was reused.'
+
+      setNotice(
+        `Application accepted successfully. The learner has been enrolled in three courses.${invitationMessage}`,
+      )
+    } else {
+      // Other decisions do not create learner accounts or enrolments.
       const { data, error: updateError } = await supabase
         .from('applications')
         .update({
@@ -310,28 +383,31 @@ export default function AdminDashboard() {
 
       if (updateError) throw updateError
 
-      const updatedApplication = data as Application
+      updatedApplication = data as Application
 
-      setApplications((previous) =>
-        previous.map((application) =>
-          application.id === updatedApplication.id
-            ? updatedApplication
-            : application
-        )
-      )
-
-      setSelectedApplication(updatedApplication)
       setNotice('Application decision saved successfully.')
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to save the application decision.'
-      )
-    } finally {
-      setSaving(false)
     }
+
+    setApplications((previous) =>
+      previous.map((application) =>
+        application.id === updatedApplication.id
+          ? updatedApplication
+          : application,
+      ),
+    )
+
+    setSelectedApplication(updatedApplication)
+  } catch (err) {
+    setError(
+      err instanceof Error
+        ? err.message
+        : 'Unable to save the application decision.',
+    )
+  } finally {
+    setSaving(false)
   }
+}
+
 
   const signOut = async () => {
     const { error: signOutError } = await supabase.auth.signOut()
@@ -479,14 +555,15 @@ export default function AdminDashboard() {
 
             <div className="flex items-center gap-3">
               <button
-                onClick={() => void loadDashboard()}
-                disabled={loading}
-                className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
+                onClick={() => void loadDashboard(false)}
+                disabled={refreshing}
+                className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-50"
                 aria-label="Refresh dashboard"
+                title="Refresh dashboard data"
               >
                 <RefreshCw
                   size={19}
-                  className={loading ? 'animate-spin' : ''}
+                  className={refreshing ? 'animate-spin' : ''}
                 />
               </button>
 
@@ -590,8 +667,9 @@ export default function AdminDashboard() {
               </div>
             ) : (
               <>
-                {activeTab === 'Overview' && (
-                  <>
+                {/* OVERVIEW */}
+                <div className={activeTab === 'Overview' ? 'block' : 'hidden'}>
+                  <div className="space-y-7">
                     <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                       {stats.map((stat) => {
                         const Icon = stat.icon
@@ -714,10 +792,11 @@ export default function AdminDashboard() {
                         </table>
                       </div>
                     </section>
-                  </>
-                )}
+                  </div>
+                </div>
 
-                {activeTab === 'Applications' && (
+                {/* APPLICATIONS */}
+                <div className={activeTab === 'Applications' ? 'block' : 'hidden'}>
                   <section className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
                     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                       <div>
@@ -953,49 +1032,33 @@ export default function AdminDashboard() {
                       </div>
                     )}
                   </section>
-                )}
+                </div>
 
-{activeTab === 'Learners' && (
-  <LearnerManagement />
-)}
+                {/* MANAGEMENT SECTIONS
+                    These remain mounted when hidden, preserving their state. */}
+                <div className={activeTab === 'Learners' ? 'block' : 'hidden'}>
+                  <LearnerManagement />
+                </div>
 
-{activeTab === 'Instructors' && (
-  <InstructorManagement />
-)}
+                <div className={activeTab === 'Instructors' ? 'block' : 'hidden'}>
+                  <InstructorManagement />
+                </div>
 
-{activeTab === 'Courses' && (
-  <CourseManagement />
-)}
+                <div className={activeTab === 'Courses' ? 'block' : 'hidden'}>
+                  <CourseManagement />
+                </div>
 
-{activeTab === 'Attendance' && <AttendanceManagement />}
-{activeTab === 'Reports' && <ReportsManagement />}
-{activeTab === 'Settings' && <SettingsManagement />}
+                <div className={activeTab === 'Attendance' ? 'block' : 'hidden'}>
+                  <AttendanceManagement />
+                </div>
 
-{activeTab !== 'Overview' &&
-  activeTab !== 'Applications' &&
-  activeTab !== 'Learners' &&
-  activeTab !== 'Instructors' &&
-  activeTab !== 'Courses' &&
-  activeTab !== 'Attendance' &&
-  activeTab !== 'Reports' &&
-  activeTab !== 'Settings' && (
-                    <section className="rounded-2xl border border-slate-100 bg-white p-8 shadow-sm">
-                      <div className="mx-auto max-w-lg text-center">
-                        <ShieldCheck
-                          size={36}
-                          className="mx-auto text-[#008080]"
-                        />
-                        <h2 className="mt-4 text-lg font-bold text-[#1B365D]">
-                          {activeTab} Management
-                        </h2>
-                        <p className="mt-2 text-sm leading-6 text-slate-500">
-                          This section will be connected to the relevant
-                          Supabase records in the next implementation stage.
-                          No sample records or fabricated statistics are shown.
-                        </p>
-                      </div>
-                    </section>
-                  )}
+                <div className={activeTab === 'Reports' ? 'block' : 'hidden'}>
+                  <ReportsManagement />
+                </div>
+
+                <div className={activeTab === 'Settings' ? 'block' : 'hidden'}>
+                  <SettingsManagement />
+                </div>
               </>
             )}
 
