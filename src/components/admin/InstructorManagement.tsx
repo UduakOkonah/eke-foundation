@@ -15,7 +15,6 @@ import {
   Send,
   UserPlus,
   CheckCircle2,
-  Ban,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 
@@ -70,6 +69,7 @@ export default function InstructorManagement() {
   const [inviteSaving, setInviteSaving] = useState(false)
   const [removingId, setRemovingId] = useState('')
   const [cancellingId, setCancellingId] = useState('')
+  const [deletingInstructorId, setDeletingInstructorId] = useState('')
 
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -131,15 +131,13 @@ export default function InstructorManagement() {
     }
   }, [])
 
-useEffect(() => {
-  const timer = window.setTimeout(() => {
-    void refreshData()
-  }, 0)
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void refreshData()
+    }, 0)
 
-  return () => {
-    window.clearTimeout(timer)
-  }
-}, [refreshData])
+    return () => window.clearTimeout(timer)
+  }, [refreshData])
 
   const filteredInstructors = useMemo(() => {
     const term = search.trim().toLowerCase()
@@ -152,21 +150,27 @@ useEffect(() => {
     })
   }, [instructors, search])
 
+  // Old cancelled records are hidden. New cancellations are deleted.
+  const visibleInvitations = useMemo(
+    () => invitations.filter((invitation) => invitation.status !== 'Cancelled'),
+    [invitations]
+  )
+
   const filteredInvitations = useMemo(() => {
     const term = search.trim().toLowerCase()
 
-    return invitations.filter((invitation) => {
+    return visibleInvitations.filter((invitation) => {
       return (
         invitation.full_name.toLowerCase().includes(term) ||
         invitation.email.toLowerCase().includes(term) ||
         (invitation.phone ?? '').toLowerCase().includes(term)
       )
     })
-  }, [invitations, search])
+  }, [visibleInvitations, search])
 
-const pendingInvitations = invitations.filter(
-  (invitation) => invitation.status === 'Pending'
-)
+  const pendingInvitations = visibleInvitations.filter(
+    (invitation) => invitation.status === 'Pending'
+  )
 
   const getInstructorAssignments = (instructorId: string) => {
     return assignments.filter(
@@ -234,10 +238,7 @@ const pendingInvitations = invitations.filter(
         throw new Error(data?.error ?? 'The invitation could not be created.')
       }
 
-      setSuccess(
-        `Invitation created for ${fullName} (${email}).`
-      )
-
+      setSuccess(`Invitation created for ${fullName} (${email}).`)
       setInviteName('')
       setInviteEmail('')
       setInvitePhone('')
@@ -257,7 +258,7 @@ const pendingInvitations = invitations.filter(
 
   const handleCancelInvitation = async (invitation: Invitation) => {
     const confirmed = window.confirm(
-      `Cancel the pending invitation for ${invitation.email}?`
+      `Permanently delete the invitation for ${invitation.email}? This cannot be undone.`
     )
 
     if (!confirmed) return
@@ -267,24 +268,78 @@ const pendingInvitations = invitations.filter(
     setSuccess('')
 
     try {
-      const { error: updateError } = await supabase
+      const { data, error: deleteError } = await supabase
         .from('instructor_invitations')
-        .update({ status: 'Cancelled' })
+        .delete()
         .eq('id', invitation.id)
         .eq('status', 'Pending')
+        .select('id')
 
-      if (updateError) throw updateError
+      if (deleteError) throw deleteError
 
-      setSuccess(`Invitation for ${invitation.email} cancelled.`)
+      if (!data || data.length === 0) {
+        throw new Error(
+          'This invitation was not deleted. It may no longer be pending.'
+        )
+      }
+
+      setSuccess(`Invitation for ${invitation.email} deleted.`)
       await refreshData()
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : 'Unable to cancel this invitation.'
+          : 'Unable to delete this invitation.'
       )
     } finally {
       setCancellingId('')
+    }
+  }
+
+  const handleDeleteInstructor = async (instructor: Instructor) => {
+    const confirmed = window.confirm(
+      `Permanently delete the instructor account for ${instructor.full_name}?\n\nTheir account and course access will be removed. This action cannot be undone.`
+    )
+
+    if (!confirmed) return
+
+    setDeletingInstructorId(instructor.id)
+    setError('')
+    setSuccess('')
+
+    try {
+      const { data, error: functionError } =
+        await supabase.functions.invoke('delete-instructor', {
+          body: {
+            instructor_id: instructor.id,
+          },
+        })
+
+      if (functionError) {
+        throw new Error(
+          data?.error ??
+            functionError.message ??
+            'Unable to delete this instructor.'
+        )
+      }
+
+      if (!data?.success) {
+        throw new Error(data?.error ?? 'The instructor could not be deleted.')
+      }
+
+      setSelectedInstructor(null)
+      setSelectedCourseId('')
+      setSuccess(`${instructor.full_name}'s instructor account was deleted.`)
+
+      await refreshData()
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to delete this instructor.'
+      )
+    } finally {
+      setDeletingInstructorId('')
     }
   }
 
@@ -383,10 +438,6 @@ const pendingInvitations = invitations.filter(
       year: 'numeric',
     })
   }
-
-const getInvitationStatus = (invitation: Invitation) => {
-  return invitation.status
-}
 
   return (
     <section className="space-y-5">
@@ -497,7 +548,8 @@ const getInvitationStatus = (invitation: Invitation) => {
                   htmlFor="instructor-phone"
                   className="mb-2 block text-sm font-semibold text-slate-700"
                 >
-                  Phone Number <span className="font-normal text-slate-400">(Optional)</span>
+                  Phone Number{' '}
+                  <span className="font-normal text-slate-400">(Optional)</span>
                 </label>
                 <input
                   id="instructor-phone"
@@ -670,7 +722,7 @@ const getInvitationStatus = (invitation: Invitation) => {
 
               <div className="mt-4 space-y-3">
                 {filteredInvitations.map((invitation) => {
-                  const status = getInvitationStatus(invitation)
+                  const status = invitation.status
 
                   return (
                     <div
@@ -692,9 +744,7 @@ const getInvitationStatus = (invitation: Invitation) => {
                             <Clock size={13} />
                             Invited {formatDate(invitation.invited_at)}
                           </span>
-                          <span>
-                            Expires {formatDate(invitation.expires_at)}
-                          </span>
+                          <span>Expires {formatDate(invitation.expires_at)}</span>
                         </div>
                       </div>
 
@@ -703,9 +753,7 @@ const getInvitationStatus = (invitation: Invitation) => {
                           className={`rounded-full px-3 py-1 text-xs font-semibold ${
                             status === 'Accepted'
                               ? 'bg-teal-50 text-teal-700'
-                              : status === 'Pending'
-                                ? 'bg-amber-50 text-amber-700'
-                                : 'bg-slate-200 text-slate-600'
+                              : 'bg-amber-50 text-amber-700'
                           }`}
                         >
                           {status}
@@ -726,9 +774,9 @@ const getInvitationStatus = (invitation: Invitation) => {
                                 className="animate-spin"
                               />
                             ) : (
-                              <Ban size={14} />
+                              <Trash2 size={14} />
                             )}
-                            Cancel
+                            Delete
                           </button>
                         )}
                       </div>
@@ -807,9 +855,7 @@ const getInvitationStatus = (invitation: Invitation) => {
           <div className="mt-6">
             <div className="flex items-center gap-2">
               <BookOpen size={19} className="text-[#008080]" />
-              <h4 className="font-bold text-[#1B365D]">
-                Assigned Courses
-              </h4>
+              <h4 className="font-bold text-[#1B365D]">Assigned Courses</h4>
             </div>
 
             <div className="mt-3 space-y-3">
@@ -852,9 +898,7 @@ const getInvitationStatus = (invitation: Invitation) => {
           </div>
 
           <div className="mt-6 border-t border-slate-100 pt-6">
-            <h4 className="font-bold text-[#1B365D]">
-              Assign a Course
-            </h4>
+            <h4 className="font-bold text-[#1B365D]">Assign a Course</h4>
             <p className="mt-1 text-sm text-slate-500">
               Select an active course to assign to this instructor.
             </p>
@@ -895,6 +939,30 @@ const getInvitationStatus = (invitation: Invitation) => {
                 There are no additional active courses available to assign.
               </p>
             )}
+          </div>
+
+          <div className="mt-7 border-t border-red-100 pt-6">
+            <h4 className="font-bold text-red-700">Danger Zone</h4>
+            <p className="mt-1 text-sm text-slate-500">
+              Permanently remove this instructor account and their access to
+              the instructor portal.
+            </p>
+
+            <button
+              type="button"
+              onClick={() => void handleDeleteInstructor(selectedInstructor)}
+              disabled={deletingInstructorId === selectedInstructor.id}
+              className="mt-4 inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {deletingInstructorId === selectedInstructor.id ? (
+                <RefreshCw size={17} className="animate-spin" />
+              ) : (
+                <Trash2 size={17} />
+              )}
+              {deletingInstructorId === selectedInstructor.id
+                ? 'Deleting Instructor...'
+                : 'Delete Instructor'}
+            </button>
           </div>
         </div>
       )}

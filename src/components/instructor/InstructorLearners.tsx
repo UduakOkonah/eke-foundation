@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+
+import { useEffect, useMemo, useState } from 'react'
 import { Search, Users } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import type { InstructorCourse, InstructorLearner } from './types'
@@ -28,19 +29,25 @@ export default function InstructorLearners({
   const [search, setSearch] = useState('')
   const [selectedCourse, setSelectedCourse] = useState('all')
 
+  const courseIds = useMemo(
+    () => courses.map((course) => course.id),
+    [courses],
+  )
+
   useEffect(() => {
     let cancelled = false
+    let loadingRequest = false
 
-    async function loadLearners() {
-      setLoading(true)
-      setError('')
+    const loadLearners = async () => {
+      if (loadingRequest || cancelled) return
+
+      loadingRequest = true
 
       try {
-        const courseIds = courses.map((course) => course.id)
-
         if (courseIds.length === 0) {
           if (!cancelled) {
             setLearners([])
+            setError('')
             setLoading(false)
           }
           return
@@ -55,12 +62,16 @@ export default function InstructorLearners({
         if (enrollmentError) throw enrollmentError
 
         const enrollments = (enrollmentData || []) as EnrollmentRow[]
+
         const learnerIds = [
           ...new Set(enrollments.map((item) => item.learner_id)),
         ]
 
         if (learnerIds.length === 0) {
-          if (!cancelled) setLearners([])
+          if (!cancelled) {
+            setLearners([])
+            setError('')
+          }
           return
         }
 
@@ -72,6 +83,7 @@ export default function InstructorLearners({
         if (profileError) throw profileError
 
         const profiles = (profileData || []) as ProfileRow[]
+
         const profileMap = new Map(
           profiles.map((profile) => [profile.id, profile]),
         )
@@ -90,9 +102,14 @@ export default function InstructorLearners({
               course_id: enrollment.course_id,
             }
           })
-          .filter((learner): learner is InstructorLearner => learner !== null)
+          .filter(
+            (learner): learner is InstructorLearner => learner !== null,
+          )
 
-        if (!cancelled) setLearners(results)
+        if (!cancelled) {
+          setLearners(results)
+          setError('')
+        }
       } catch (err) {
         if (!cancelled) {
           setError(
@@ -102,16 +119,36 @@ export default function InstructorLearners({
           )
         }
       } finally {
-        if (!cancelled) setLoading(false)
+        loadingRequest = false
+
+        if (!cancelled) {
+          setLoading(false)
+        }
       }
     }
 
     void loadLearners()
 
+    const channel = supabase
+      .channel('instructor-learners-enrollments')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'course_enrollments',
+        },
+        () => {
+          void loadLearners()
+        },
+      )
+      .subscribe()
+
     return () => {
       cancelled = true
+      void supabase.removeChannel(channel)
     }
-  }, [courses])
+  }, [courseIds])
 
   const uniqueLearners = Array.from(
     new Map(learners.map((learner) => [learner.id, learner])).values(),
@@ -145,7 +182,7 @@ export default function InstructorLearners({
       <div>
         <h1 className="text-2xl font-bold text-white">My Learners</h1>
         <p className="mt-2 text-sm text-slate-400">
-          Learners enrolled in your assigned courses.
+          Learners enrolled in your assigned courses. New enrolments appear automatically.
         </p>
       </div>
 
@@ -203,9 +240,11 @@ export default function InstructorLearners({
       {filteredLearners.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-white/15 bg-[#111d30] p-10 text-center">
           <Users className="mx-auto text-slate-500" size={35} />
+
           <h2 className="mt-4 font-semibold text-white">
             No learners found
           </h2>
+
           <p className="mt-2 text-sm text-slate-400">
             {learners.length === 0
               ? 'No learners are currently enrolled in your assigned courses.'
@@ -253,7 +292,9 @@ export default function InstructorLearners({
 
                     <td className="px-5 py-4 text-sm text-slate-400">
                       {learner.enrolled_at
-                        ? new Date(learner.enrolled_at).toLocaleDateString()
+                        ? new Date(
+                            learner.enrolled_at,
+                          ).toLocaleDateString()
                         : 'Unavailable'}
                     </td>
                   </tr>
