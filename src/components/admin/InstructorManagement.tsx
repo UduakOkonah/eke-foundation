@@ -89,6 +89,7 @@ export default function InstructorManagement() {
           .from('profiles')
           .select('id, full_name, phone, role')
           .eq('role', 'instructor')
+          .eq('is_activated', true)
           .order('full_name', { ascending: true }),
 
         supabase
@@ -150,7 +151,6 @@ export default function InstructorManagement() {
     })
   }, [instructors, search])
 
-  // Old cancelled records are hidden. New cancellations are deleted.
   const visibleInvitations = useMemo(
     () => invitations.filter((invitation) => invitation.status !== 'Cancelled'),
     [invitations]
@@ -703,7 +703,7 @@ export default function InstructorManagement() {
                         >
                           {search.trim()
                             ? 'No instructors match your search.'
-                            : 'No instructor accounts have been created yet.'}
+                            : 'No active instructor accounts have been created yet.'}
                         </td>
                       </tr>
                     )}

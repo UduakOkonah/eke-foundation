@@ -21,10 +21,12 @@ import StudentDashboard from './pages/StudentDashboard'
 import InstructorDashboard from './pages/InstructorDashboard'
 import AdminDashboard from './pages/AdminDashboard'
 import MentorDashboard from './pages/MentorDashboard'
+
 import ProtectedRoute from './components/auth/ProtectedRoute'
 import LoginPage from './pages/LoginPage'
 import SignupPage from './pages/SignupPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
+import SetPasswordPage from './pages/SetPasswordPage'
 
 function ScrollToTop() {
   const { pathname, hash } = useLocation()
@@ -54,11 +56,13 @@ function AppContent() {
     pathname === '/admin-dashboard' ||
     pathname === '/mentor-dashboard'
 
+  const isStandalonePage = isDashboard || pathname === '/set-password'
+
   return (
     <>
       <ScrollToTop />
 
-      {!isDashboard && <Navbar />}
+      {!isStandalonePage && <Navbar />}
 
       <main>
         <Routes>
@@ -67,10 +71,17 @@ function AppContent() {
           <Route path="/programmes" element={<ProgrammesPage />} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/apply" element={<ApplyPage />} />
+
           <Route
             path="/track-application"
             element={<TrackApplicationPage />}
           />
+
+          {/* Account Pages */}
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/signup" element={<SignupPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/set-password" element={<SetPasswordPage />} />
 
           {/* Protected Dashboard Pages */}
           <Route element={<ProtectedRoute allowedRole="learner" />}>
@@ -101,9 +112,6 @@ function AppContent() {
             />
           </Route>
 
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/signup" element={<SignupPage />} />
-          <Route path="/reset-password" element={<ResetPasswordPage />} />
           {/* 404 Page */}
           <Route
             path="*"
@@ -136,7 +144,7 @@ function AppContent() {
         </Routes>
       </main>
 
-      {!isDashboard && <Footer />}
+      {!isStandalonePage && <Footer />}
     </>
   )
 }
