@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
@@ -17,7 +18,7 @@ const navLinks = [
   { label: 'Contact', to: '/contact' },
 ]
 
-type DashboardRole = 'admin' | 'instructor' | 'student' | 'mentor'
+type DashboardRole = 'admin' | 'instructor' | 'mentor' | 'learner'
 
 const dashboardLinks: Record<
   DashboardRole,
@@ -25,19 +26,19 @@ const dashboardLinks: Record<
 > = {
   admin: {
     label: 'Admin Dashboard',
-    to: '/admin/dashboard',
+    to: '/admin-dashboard',
   },
   instructor: {
     label: 'Instructor Dashboard',
-    to: '/instructor/dashboard',
-  },
-  student: {
-    label: 'Student Dashboard',
-    to: '/student/dashboard',
+    to: '/instructor-dashboard',
   },
   mentor: {
     label: 'Mentor Dashboard',
-    to: '/mentor/dashboard',
+    to: '/mentor-dashboard',
+  },
+  learner: {
+    label: 'Student Dashboard',
+    to: '/student-dashboard',
   },
 }
 
@@ -50,7 +51,7 @@ function Navbar() {
 
   const [menuOpen, setMenuOpen] = useState(false)
   const [userId, setUserId] = useState<string | null>(null)
-  const [role, setRole] = useState<string>('applicant')
+  const [role, setRole] = useState('applicant')
   const [authLoading, setAuthLoading] = useState(true)
   const [signingOut, setSigningOut] = useState(false)
 
@@ -110,7 +111,6 @@ function Navbar() {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      // Defer profile queries until the auth callback has completed.
       window.setTimeout(() => {
         if (active) {
           void syncAuth(session?.user.id ?? null)
@@ -162,10 +162,11 @@ function Navbar() {
         : 'text-slate-700 hover:bg-brand-light hover:text-brand-teal'
     }`
 
+  const dashboardPath = dashboard?.to ?? '/track-application'
+
   return (
     <header className="sticky top-0 z-50 border-b border-slate-200/70 bg-white/95 backdrop-blur-xl">
       <div className="container-shell flex h-20 items-center justify-between">
-        {/* EKE branding */}
         <Link
           to="/"
           onClick={closeMenu}
@@ -191,7 +192,6 @@ function Navbar() {
           </span>
         </Link>
 
-        {/* Desktop navigation */}
         <nav
           aria-label="Main navigation"
           className="hidden items-center gap-9 lg:flex"
@@ -208,18 +208,21 @@ function Navbar() {
           ))}
         </nav>
 
-        {/* Desktop authentication actions */}
         <div className="hidden items-center gap-4 lg:flex">
           {!authLoading && (
             <>
               {!userId ? (
                 <>
-                  <NavLink
-                    to="/login"
-                    className={linkClass}
-                  >
+                  <NavLink to="/login" className={linkClass}>
                     Login
                   </NavLink>
+
+                  <Link
+                    to="/signup"
+                    className={linkClass({ isActive: false })}
+                  >
+                    Sign Up
+                  </Link>
 
                   <Link
                     to="/apply"
@@ -232,7 +235,7 @@ function Navbar() {
               ) : (
                 <>
                   <Link
-                    to={dashboard?.to ?? '/track-application'}
+                    to={dashboardPath}
                     className="inline-flex items-center gap-2 rounded-full bg-brand-navy px-5 py-3 text-sm font-bold !text-white transition-all hover:-translate-y-0.5 hover:bg-brand-teal"
                   >
                     {dashboard ? (
@@ -240,7 +243,6 @@ function Navbar() {
                     ) : (
                       <UserRound size={16} />
                     )}
-
                     {dashboard?.label ?? 'My Application'}
                   </Link>
 
@@ -259,7 +261,6 @@ function Navbar() {
           )}
         </div>
 
-        {/* Mobile menu toggle */}
         <button
           type="button"
           onClick={() => setMenuOpen((open) => !open)}
@@ -274,7 +275,6 @@ function Navbar() {
         </button>
       </div>
 
-      {/* Mobile navigation */}
       <AnimatePresence>
         {menuOpen && (
           <motion.nav
@@ -311,6 +311,14 @@ function Navbar() {
                         Login
                       </NavLink>
 
+                      <NavLink
+                        to="/signup"
+                        onClick={closeMenu}
+                        className={mobileLinkClass}
+                      >
+                        Sign Up
+                      </NavLink>
+
                       <Link
                         to="/apply"
                         onClick={closeMenu}
@@ -323,7 +331,7 @@ function Navbar() {
                   ) : (
                     <>
                       <Link
-                        to={dashboard?.to ?? '/track-application'}
+                        to={dashboardPath}
                         onClick={closeMenu}
                         className="mt-3 flex items-center justify-center gap-2 rounded-full bg-brand-navy px-5 py-3.5 text-sm font-bold !text-white transition-colors hover:bg-brand-teal"
                       >
@@ -332,7 +340,6 @@ function Navbar() {
                         ) : (
                           <UserRound size={16} />
                         )}
-
                         {dashboard?.label ?? 'My Application'}
                       </Link>
 

@@ -74,7 +74,26 @@ export default function LoginPage() {
         )
       }
 
-      navigate(roleRoutes[role], { replace: true })
+      let destination = roleRoutes[role]
+
+if (role === 'learner') {
+  const { data: acceptedApplication, error: applicationError } =
+    await supabase
+      .from('applications')
+      .select('id')
+      .eq('user_id', data.user.id)
+      .eq('status', 'Accepted')
+      .limit(1)
+      .maybeSingle()
+
+  if (applicationError) throw applicationError
+
+  destination = acceptedApplication
+    ? '/student-dashboard'
+    : '/apply'
+}
+
+navigate(destination, { replace: true })
     } catch (err) {
       setError(
         err instanceof Error

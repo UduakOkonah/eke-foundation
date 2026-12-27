@@ -22,6 +22,9 @@ import InstructorDashboard from './pages/InstructorDashboard'
 import AdminDashboard from './pages/AdminDashboard'
 import MentorDashboard from './pages/MentorDashboard'
 import ProtectedRoute from './components/auth/ProtectedRoute'
+import LoginPage from './pages/LoginPage'
+import SignupPage from './pages/SignupPage'
+import ResetPasswordPage from './pages/ResetPasswordPage'
 
 function ScrollToTop() {
   const { pathname, hash } = useLocation()
@@ -68,7 +71,7 @@ function AppContent() {
             path="/track-application"
             element={<TrackApplicationPage />}
           />
-          
+
           {/* Protected Dashboard Pages */}
           <Route element={<ProtectedRoute allowedRole="learner" />}>
             <Route
@@ -98,6 +101,9 @@ function AppContent() {
             />
           </Route>
 
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/signup" element={<SignupPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
           {/* 404 Page */}
           <Route
             path="*"
