@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Activity,
   BookOpen,
@@ -24,6 +24,8 @@ import InstructorAssessments from '../components/instructor/InstructorAssessment
 import InstructorSubmissions from '../components/instructor/InstructorSubmissions'
 import InstructorSchedule from '../components/instructor/InstructorSchedule'
 import InstructorAgreementPage from '../components/instructor/InstructorAgreementPage'
+import InstructorAttendance from '../components/instructor/CourseAttendance'
+import BibleClassAttendance from '../components/instructor/BibleClassAttendance'
 
 import type { InstructorCourse } from '../components/instructor/types'
 
@@ -39,6 +41,7 @@ type DashboardSection =
   | 'assessments'
   | 'submissions'
   | 'schedule'
+  | 'attendance'
 
 interface InstructorProfile {
   id: string
@@ -62,6 +65,7 @@ const navigation: {
   { id: 'assessments', label: 'Assessments', icon: ClipboardCheck },
   { id: 'submissions', label: 'Submissions & Grading', icon: GraduationCap },
   { id: 'schedule', label: 'Schedule & Tasks', icon: CalendarDays },
+  { id: 'attendance', label: 'Attendance', icon: ClipboardCheck },
 ]
 
 export default function InstructorDashboard() {
@@ -151,7 +155,7 @@ export default function InstructorDashboard() {
       const assignments = (assignmentData || []) as CourseAssignment[]
 
       const courseIds = [
-        ...new Set(assignments.map((assignment) => assignment.course_id)),
+        ...new Set(assignments.map(assignment => assignment.course_id)),
       ]
 
       if (courseIds.length === 0) {
@@ -181,7 +185,7 @@ export default function InstructorDashboard() {
       if (enrollmentError) throw enrollmentError
 
       const uniqueLearnerIds = new Set(
-        (enrollmentData || []).map((enrollment) => enrollment.learner_id),
+        (enrollmentData || []).map(enrollment => enrollment.learner_id),
       )
 
       setLearnerCount(uniqueLearnerIds.size)
@@ -201,23 +205,23 @@ export default function InstructorDashboard() {
     }
   }, [])
 
-useEffect(() => {
-  let cancelled = false
+  useEffect(() => {
+    let cancelled = false
 
-  const initializeDashboard = async () => {
-    await Promise.resolve()
+    const initializeDashboard = async () => {
+      await Promise.resolve()
 
-    if (!cancelled) {
-      await loadDashboard()
+      if (!cancelled) {
+        await loadDashboard()
+      }
     }
-  }
 
-  void initializeDashboard()
+    void initializeDashboard()
 
-  return () => {
-    cancelled = true
-  }
-}, [loadDashboard])
+    return () => {
+      cancelled = true
+    }
+  }, [loadDashboard])
 
   const handleRefresh = async () => {
     await loadDashboard()
@@ -246,7 +250,7 @@ useEffect(() => {
   const instructorName = profile?.full_name || 'Instructor'
 
   const isSkillsTrainingInstructor = courses.some(
-    (course) =>
+    course =>
       String(course.category || '').trim().toLowerCase() ===
       'skills training',
   )
@@ -254,6 +258,26 @@ useEffect(() => {
   const effectiveEngagementType = isSkillsTrainingInstructor
     ? 'paid'
     : engagementType
+
+  const regularCourses = useMemo(
+    () =>
+      courses.filter(
+        course =>
+          String(course.category || '').trim().toLowerCase() !==
+          'bible study',
+      ),
+    [courses],
+  )
+
+  const bibleCourses = useMemo(
+    () =>
+      courses.filter(
+        course =>
+          String(course.category || '').trim().toLowerCase() ===
+          'bible study',
+      ),
+    [courses],
+  )
 
   if (loading) {
     return (
@@ -298,7 +322,7 @@ useEffect(() => {
     return (
       <InstructorAgreementPage
         instructorName={instructorName}
-        courseTitles={courses.map((course) => course.title)}
+        courseTitles={courses.map(course => course.title)}
         engagementType={effectiveEngagementType}
         isSkillsTrainingInstructor={isSkillsTrainingInstructor}
         onAccepted={() => {
@@ -365,7 +389,7 @@ useEffect(() => {
               Workspace
             </p>
 
-            {navigation.map((item) => {
+            {navigation.map(item => {
               const Icon = item.icon
               const active = activeSection === item.id
 
@@ -492,6 +516,45 @@ useEffect(() => {
 
               {activeSection === 'schedule' && (
                 <InstructorSchedule courses={courses} />
+              )}
+
+              {activeSection === 'attendance' && (
+                <div className="space-y-8">
+                  <div>
+                    <h1 className="text-2xl font-bold text-white">
+                      Attendance Management
+                    </h1>
+                    <p className="mt-2 text-sm text-slate-400">
+                      Manage attendance for your scheduled courses and the
+                      shared weekly Bible Class.
+                    </p>
+                  </div>
+
+                  {regularCourses.length > 0 && (
+                    <div className="rounded-2xl border border-white/10 bg-[#111d30] p-4 sm:p-6">
+                      <InstructorAttendance courses={regularCourses} />
+                    </div>
+                  )}
+
+                  {bibleCourses.length > 0 && (
+                    <div className="rounded-2xl border border-white/10 bg-[#111d30] p-4 sm:p-6">
+                      <BibleClassAttendance courses={bibleCourses} />
+                    </div>
+                  )}
+
+                  {regularCourses.length === 0 && bibleCourses.length === 0 && (
+                    <div className="rounded-2xl border border-white/10 bg-[#111d30] p-8 text-center">
+                      <ClipboardCheck className="mx-auto h-9 w-9 text-slate-500" />
+                      <h2 className="mt-3 font-semibold text-white">
+                        No assigned courses
+                      </h2>
+                      <p className="mt-2 text-sm text-slate-400">
+                        Attendance interfaces will appear when courses are
+                        assigned to you.
+                      </p>
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           </div>
