@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 import {
   ArrowUpRight,
   MapPin,
-  MoveUpRight,
   Handshake,
 } from 'lucide-react'
 
@@ -18,7 +17,6 @@ const Footer = () => {
         {/* Brand */}
         <div>
           <Link to="/" className="inline-flex items-center gap-3">
-            {/* Circular EKE logo */}
             <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-brand-gold/80 bg-white/10 font-heading text-base font-extrabold tracking-wide text-brand-gold shadow-lg">
               EKE
             </div>
@@ -70,7 +68,6 @@ const Footer = () => {
               { label: 'Home', path: '/' },
               { label: 'Programmes', path: '/programmes' },
               { label: 'Apply Now', path: '/apply' },
-              { label: 'Contact', path: '/contact' },
             ].map((item) => (
               <Link
                 key={item.path}
@@ -100,43 +97,18 @@ const Footer = () => {
               Nigeria.
             </p>
           </div>
-
-          <Link
-            to="/contact"
-            className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-brand-gold transition-all hover:gap-4"
-          >
-            Get in touch
-            <MoveUpRight size={16} />
-          </Link>
         </div>
       </div>
 
-      {/* Independence disclaimer */}
+      {/* Bottom bar */}
       <div className="border-t border-white/10">
-        <div className="container-shell py-6">
-          <p className="max-w-4xl text-xs leading-6 text-white/50">
-            Empowering Kingdom Entrepreneurs Foundation is an
-            independent organisation. References to partner churches
-            do not imply ownership or control.
+        <div className="container-shell flex flex-col justify-between gap-4 py-6 text-xs text-white/45 sm:flex-row sm:items-center">
+          <p>
+            © {new Date().getFullYear()} Empowering Kingdom Entrepreneurs
+            Foundation. All rights reserved.
           </p>
 
-          {/* Bottom bar */}
-          <div className="mt-5 flex flex-col justify-between gap-4 border-t border-white/10 pt-5 text-xs text-white/45 sm:flex-row sm:items-center">
-            <p>
-              © {new Date().getFullYear()} Empowering Kingdom Entrepreneurs
-              Foundation. All rights reserved.
-            </p>
-
-            <div className="flex flex-wrap items-center gap-5">
-              <span>Faith. Skills. Purpose.</span>
-              <Link
-                to="/contact"
-                className="transition-colors hover:text-brand-gold"
-              >
-                Contact
-              </Link>
-            </div>
-          </div>
+          <span>Faith. Skills. Purpose.</span>
         </div>
       </div>
     </footer>

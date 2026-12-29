@@ -20,6 +20,7 @@ export default function SignupPage() {
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -81,11 +82,11 @@ export default function SignupPage() {
         throw signupError
       }
 
-if (data.user && data.user.identities?.length === 0) {
-  throw new Error(
-    'An account with this email already exists. Please sign in or use Forgot password.',
-  )
-}
+      if (data.user && data.user.identities?.length === 0) {
+        throw new Error(
+          'An account with this email already exists. Please sign in or use Forgot password.',
+        )
+      }
 
       if (data.session) {
         navigate('/apply', { replace: true })
@@ -95,6 +96,7 @@ if (data.user && data.user.identities?.length === 0) {
       setMessage(
         'Your account has been created. Please check your email and click the confirmation link before signing in. Check your spam folder if you cannot find the email.',
       )
+
       setPassword('')
       setConfirmPassword('')
     } catch (err) {
@@ -108,54 +110,77 @@ if (data.user && data.user.identities?.length === 0) {
     }
   }
 
+  const inputClass =
+    'block w-full min-w-0 rounded-xl border border-slate-300 bg-white py-3.5 pl-11 pr-4 text-base leading-normal text-brand-navy placeholder:text-slate-400 outline-none transition focus:border-brand-teal focus:ring-2 focus:ring-brand-teal/20'
+
+  const labelClass =
+    'mb-2 block text-sm font-semibold leading-5 text-brand-navy'
+
   return (
-    <main className="min-h-screen bg-brand-offwhite px-4 py-12">
-      <div className="mx-auto max-w-md">
+    <main className="flex min-h-screen items-center justify-center bg-brand-offwhite px-4 py-10 sm:py-14">
+      <div className="w-full max-w-md">
         <Link
           to="/"
-          className="mb-8 inline-flex items-center gap-2 text-sm text-brand-navy transition hover:text-brand-teal"
+          className="mb-8 inline-flex items-center gap-2 text-sm font-semibold text-brand-navy transition-colors hover:text-brand-teal"
         >
           <ArrowLeft size={16} />
           Back to home
         </Link>
 
-        <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm sm:p-8">
-          <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-xl bg-brand-light text-brand-teal">
+        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-lg sm:p-9">
+          <div className="mb-7 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-light text-brand-teal">
             <UserRound size={27} />
           </div>
 
-          <p className="section-label mb-2">EKE FOUNDATION</p>
+          <p className="mb-2 text-xs font-extrabold uppercase tracking-[0.18em] text-brand-teal">
+            EKE FOUNDATION
+          </p>
 
-          <h1 className="text-2xl font-bold text-brand-navy">
+          <h1 className="font-heading text-3xl font-extrabold leading-tight text-brand-navy">
             Create your account
           </h1>
 
-          <p className="mt-2 text-sm leading-6 text-gray-600">
+          <p className="mt-3 text-sm leading-6 text-slate-600">
             Create an account to begin your EKE Foundation application.
           </p>
 
           {error && (
-            <div className="mt-5 rounded-lg border border-red-200 bg-red-50 p-3 text-sm leading-6 text-red-700">
+            <div
+              role="alert"
+              className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-700"
+            >
               {error}
             </div>
           )}
 
           {message && (
-            <div className="mt-5 rounded-lg border border-green-200 bg-green-50 p-3 text-sm leading-6 text-green-800">
+            <div
+              role="status"
+              className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-800"
+            >
               {message}
+              <Link
+                to="/login"
+                className="mt-3 inline-block font-bold text-brand-teal hover:text-brand-navy hover:underline"
+              >
+                Continue to sign in
+              </Link>
             </div>
           )}
 
-          <form onSubmit={handleSignup} className="mt-6 space-y-5">
-            <div>
-              <label htmlFor="signup-name" className="form-label">
+          <form onSubmit={handleSignup} className="mt-7 space-y-6">
+            <div className="min-w-0">
+              <label htmlFor="signup-name" className={labelClass}>
                 Full name
               </label>
+
               <div className="relative">
                 <UserRound
-                  size={18}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                  size={19}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3.5 top-1/2 z-10 -translate-y-1/2 text-slate-400"
                 />
+
                 <input
                   id="signup-name"
                   type="text"
@@ -165,20 +190,23 @@ if (data.user && data.user.identities?.length === 0) {
                   value={fullName}
                   onChange={(event) => setFullName(event.target.value)}
                   placeholder="Enter your full name"
-                  className="form-input pl-10"
+                  className={inputClass}
                 />
               </div>
             </div>
 
-            <div>
-              <label htmlFor="signup-email" className="form-label">
+            <div className="min-w-0">
+              <label htmlFor="signup-email" className={labelClass}>
                 Email address
               </label>
+
               <div className="relative">
                 <Mail
-                  size={18}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                  size={19}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3.5 top-1/2 z-10 -translate-y-1/2 text-slate-400"
                 />
+
                 <input
                   id="signup-email"
                   type="email"
@@ -187,20 +215,23 @@ if (data.user && data.user.identities?.length === 0) {
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   placeholder="you@example.com"
-                  className="form-input pl-10"
+                  className={inputClass}
                 />
               </div>
             </div>
 
-            <div>
-              <label htmlFor="signup-password" className="form-label">
+            <div className="min-w-0">
+              <label htmlFor="signup-password" className={labelClass}>
                 Password
               </label>
+
               <div className="relative">
                 <LockKeyhole
-                  size={18}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                  size={19}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3.5 top-1/2 z-10 -translate-y-1/2 text-slate-400"
                 />
+
                 <input
                   id="signup-password"
                   type={showPassword ? 'text' : 'password'}
@@ -210,58 +241,103 @@ if (data.user && data.user.identities?.length === 0) {
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   placeholder="At least 8 characters"
-                  className="form-input pl-10 pr-11"
+                  className={`${inputClass} pr-12`}
                 />
+
                 <button
                   type="button"
                   onClick={() => setShowPassword((current) => !current)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-brand-navy"
+                  aria-pressed={showPassword}
+                  className="absolute right-3 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-brand-navy"
                 >
-                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  {showPassword ? (
+                    <EyeOff size={19} />
+                  ) : (
+                    <Eye size={19} />
+                  )}
                 </button>
               </div>
-              <p className="mt-1 text-xs text-gray-500">
+
+              <p className="mt-2 text-xs leading-5 text-slate-500">
                 Use at least 8 characters.
               </p>
             </div>
 
-            <div>
-              <label htmlFor="signup-confirm-password" className="form-label">
+            <div className="min-w-0">
+              <label
+                htmlFor="signup-confirm-password"
+                className={labelClass}
+              >
                 Confirm password
               </label>
-              <input
-                id="signup-confirm-password"
-                type="password"
-                autoComplete="new-password"
-                required
-                minLength={8}
-                value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
-                placeholder="Enter your password again"
-                className="form-input"
-              />
+
+              <div className="relative">
+                <LockKeyhole
+                  size={19}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3.5 top-1/2 z-10 -translate-y-1/2 text-slate-400"
+                />
+
+                <input
+                  id="signup-confirm-password"
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  required
+                  minLength={8}
+                  value={confirmPassword}
+                  onChange={(event) =>
+                    setConfirmPassword(event.target.value)
+                  }
+                  placeholder="Enter your password again"
+                  className={`${inputClass} pr-12`}
+                />
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setShowConfirmPassword((current) => !current)
+                  }
+                  aria-label={
+                    showConfirmPassword
+                      ? 'Hide confirm password'
+                      : 'Show confirm password'
+                  }
+                  aria-pressed={showConfirmPassword}
+                  className="absolute right-3 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-brand-navy"
+                >
+                  {showConfirmPassword ? (
+                    <EyeOff size={19} />
+                  ) : (
+                    <Eye size={19} />
+                  )}
+                </button>
+              </div>
             </div>
 
             <button
               type="submit"
               disabled={busy}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-navy px-5 py-3 font-semibold text-white transition hover:bg-brand-teal disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-navy px-5 py-3.5 text-sm font-bold text-white transition-all duration-300 hover:-translate-y-0.5 hover:bg-brand-teal hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {busy && <LoaderCircle size={18} className="animate-spin" />}
+              {busy && (
+                <LoaderCircle size={18} className="animate-spin" />
+              )}
               {busy ? 'Creating account...' : 'Create account'}
             </button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-gray-600">
-            Already have an account?{' '}
-            <Link
-              to="/login"
-              className="font-semibold text-brand-teal hover:underline"
-            >
-              Sign in
-            </Link>
-          </p>
+          <div className="mt-7 border-t border-slate-100 pt-6 text-center">
+            <p className="text-sm leading-6 text-slate-600">
+              Already have an account?{' '}
+              <Link
+                to="/login"
+                className="font-bold text-brand-teal transition-colors hover:text-brand-navy hover:underline"
+              >
+                Sign in
+              </Link>
+            </p>
+          </div>
         </div>
       </div>
     </main>

@@ -66,11 +66,11 @@ const defaultSettings: FoundationSettings = {
 }
 
 function formatDate(value: string) {
-  const date = new Date(value)
+  if (!value) return 'Not available'
 
-  if (Number.isNaN(date.getTime())) {
-    return 'Not available'
-  }
+  const date = new Date(`${value.slice(0, 10)}T12:00:00`)
+
+  if (Number.isNaN(date.getTime())) return 'Not available'
 
   return date.toLocaleDateString('en-GB', {
     day: 'numeric',
@@ -91,12 +91,32 @@ function getErrorMessage(error: unknown) {
   return 'Something went wrong. Please try again.'
 }
 
+function mapSettings(data: Record<string, unknown>): FoundationSettings {
+  return {
+    foundation_name: String(data.foundation_name ?? ''),
+    motto: String(data.motto ?? ''),
+    location: String(data.location ?? ''),
+    contact_email: String(data.contact_email ?? ''),
+    contact_phone: String(data.contact_phone ?? ''),
+    website_url: String(data.website_url ?? ''),
+    application_open: data.application_open === true,
+    application_start_date: String(data.application_start_date ?? ''),
+    application_end_date: String(data.application_end_date ?? ''),
+    training_start_date: String(data.training_start_date ?? ''),
+    training_end_date: String(data.training_end_date ?? ''),
+    minimum_age: Number(data.minimum_age ?? 18),
+    maximum_age: Number(data.maximum_age ?? 30),
+    maximum_learners:
+      data.maximum_learners == null ? '' : String(data.maximum_learners),
+    application_instructions: String(data.application_instructions ?? ''),
+  }
+}
+
 export default function SettingsManagement() {
   const [profile, setProfile] = useState<AdminProfile | null>(null)
   const [account, setAccount] = useState<AccountInfo | null>(null)
   const [settings, setSettings] =
     useState<FoundationSettings>(defaultSettings)
-
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -107,23 +127,23 @@ export default function SettingsManagement() {
 
     async function loadSettings() {
       try {
+        setError('')
+
         const {
           data: { user },
           error: authError,
         } = await supabase.auth.getUser()
 
         if (authError) throw authError
-
         if (!user) {
           throw new Error('Please sign in to view settings.')
         }
 
-        const { data: profileData, error: profileError } =
-          await supabase
-            .from('profiles')
-            .select('full_name, phone, role, avatar_url')
-            .eq('id', user.id)
-            .single()
+        const { data: profileData, error: profileError } = await supabase
+          .from('profiles')
+          .select('full_name, phone, role, avatar_url')
+          .eq('id', user.id)
+          .single()
 
         if (profileError) throw profileError
 
@@ -139,43 +159,21 @@ export default function SettingsManagement() {
             .single()
 
         if (foundationError) throw foundationError
+        if (!foundationData) {
+          throw new Error('Foundation settings could not be found.')
+        }
 
         if (cancelled) return
 
         setProfile(profileData as AdminProfile)
-
         setAccount({
           email: user.email ?? '',
           createdAt: user.created_at,
           emailConfirmed: Boolean(user.email_confirmed_at),
         })
-
-        setSettings({
-          foundation_name: foundationData.foundation_name ?? '',
-          motto: foundationData.motto ?? '',
-          location: foundationData.location ?? '',
-          contact_email: foundationData.contact_email ?? '',
-          contact_phone: foundationData.contact_phone ?? '',
-          website_url: foundationData.website_url ?? '',
-          application_open: foundationData.application_open ?? false,
-          application_start_date:
-            foundationData.application_start_date ?? '',
-          application_end_date:
-            foundationData.application_end_date ?? '',
-          training_start_date:
-            foundationData.training_start_date ?? '',
-          training_end_date:
-            foundationData.training_end_date ?? '',
-          minimum_age: foundationData.minimum_age ?? 18,
-          maximum_age: foundationData.maximum_age ?? 30,
-          maximum_learners:
-            foundationData.maximum_learners?.toString() ?? '',
-          application_instructions:
-            foundationData.application_instructions ?? '',
-        })
+        setSettings(mapSettings(foundationData))
       } catch (err) {
-        if (cancelled) return
-        setError(getErrorMessage(err))
+        if (!cancelled) setError(getErrorMessage(err))
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -192,12 +190,48 @@ export default function SettingsManagement() {
     field: K,
     value: FoundationSettings[K],
   ) {
-    setSettings((previous) => ({
-      ...previous,
-      [field]: value,
-    }))
-
+    setSettings(previous => ({ ...previous, [field]: value }))
     setSuccess('')
+    setError('')
+  }
+
+  async function saveApplicationStatus(requestedValue: boolean) {
+    const { data, error: rpcError } = await supabase.rpc(
+      'admin_set_application_status',
+      {
+        p_application_open: requestedValue,
+      },
+    )
+
+    if (rpcError) {
+      throw new Error(
+        `Application status could not be saved: ${rpcError.message}`,
+      )
+    }
+
+    if (data !== requestedValue) {
+      throw new Error(
+        'Supabase did not confirm the requested application status.',
+      )
+    }
+
+    const { data: verified, error: verifyError } = await supabase
+      .from('foundation_settings')
+      .select('application_open')
+      .eq('id', true)
+      .single()
+
+    if (verifyError) {
+      throw new Error(
+        `The application status was saved, but verification failed: ${verifyError.message}`,
+      )
+    }
+
+    if (verified.application_open !== requestedValue) {
+      throw new Error(
+        'The application status does not match the requested value.',
+      )
+    }
   }
 
   async function handleSave(event: FormEvent<HTMLFormElement>) {
@@ -205,8 +239,13 @@ export default function SettingsManagement() {
     setError('')
     setSuccess('')
 
-    if (settings.minimum_age < 1 || settings.maximum_age < 1) {
-      setError('Please enter valid minimum and maximum ages.')
+    if (
+      !Number.isInteger(settings.minimum_age) ||
+      !Number.isInteger(settings.maximum_age) ||
+      settings.minimum_age < 1 ||
+      settings.maximum_age < 1
+    ) {
+      setError('Please enter valid whole-number ages.')
       return
     }
 
@@ -251,42 +290,71 @@ export default function SettingsManagement() {
       } = await supabase.auth.getUser()
 
       if (authError) throw authError
-      if (!user) throw new Error('Your session has expired. Please sign in again.')
 
-      const { error: saveError } = await supabase
+      if (!user) {
+        throw new Error('Your session has expired. Please sign in again.')
+      }
+
+      // Save the application status through the secure database function.
+      await saveApplicationStatus(settings.application_open)
+
+      // Save the remaining settings separately.
+      const updatePayload = {
+        foundation_name: settings.foundation_name.trim(),
+        motto: settings.motto.trim(),
+        location: settings.location.trim(),
+        contact_email: settings.contact_email.trim() || null,
+        contact_phone: settings.contact_phone.trim() || null,
+        website_url: settings.website_url.trim() || null,
+        application_start_date: settings.application_start_date || null,
+        application_end_date: settings.application_end_date || null,
+        training_start_date: settings.training_start_date || null,
+        training_end_date: settings.training_end_date || null,
+        minimum_age: settings.minimum_age,
+        maximum_age: settings.maximum_age,
+        maximum_learners: settings.maximum_learners.trim()
+          ? Number(settings.maximum_learners)
+          : null,
+        application_instructions:
+          settings.application_instructions.trim() || null,
+        updated_by: user.id,
+        updated_at: new Date().toISOString(),
+      }
+
+      const { data: savedData, error: saveError } = await supabase
         .from('foundation_settings')
-        .update({
-          foundation_name: settings.foundation_name.trim(),
-          motto: settings.motto.trim(),
-          location: settings.location.trim(),
-          contact_email: settings.contact_email.trim() || null,
-          contact_phone: settings.contact_phone.trim() || null,
-          website_url: settings.website_url.trim() || null,
-          application_open: settings.application_open,
-          application_start_date:
-            settings.application_start_date || null,
-          application_end_date:
-            settings.application_end_date || null,
-          training_start_date:
-            settings.training_start_date || null,
-          training_end_date:
-            settings.training_end_date || null,
-          minimum_age: settings.minimum_age,
-          maximum_age: settings.maximum_age,
-          maximum_learners: settings.maximum_learners.trim()
-            ? Number(settings.maximum_learners)
-            : null,
-          application_instructions:
-            settings.application_instructions.trim() || null,
-          updated_by: user.id,
-          updated_at: new Date().toISOString(),
-        })
+        .update(updatePayload)
         .eq('id', true)
+        .select('*')
+        .single()
 
-      if (saveError) throw saveError
+      if (saveError) {
+        throw new Error(
+          `Application status was saved, but the other settings failed: ${saveError.message}`,
+        )
+      }
 
-      setSuccess('Foundation settings saved successfully.')
+      if (!savedData) {
+        throw new Error('Foundation settings could not be verified.')
+      }
+
+      const savedSettings = mapSettings(savedData)
+
+      if (savedSettings.application_open !== settings.application_open) {
+        throw new Error(
+          'The saved application status does not match your selection.',
+        )
+      }
+
+      setSettings(savedSettings)
+
+      setSuccess(
+        savedSettings.application_open
+          ? 'Settings saved. Applications are enabled, subject to the configured application dates.'
+          : 'Settings saved. Applications are disabled.',
+      )
     } catch (err) {
+      setSuccess('')
       setError(getErrorMessage(err))
     } finally {
       setSaving(false)
@@ -324,7 +392,6 @@ export default function SettingsManagement() {
 
   return (
     <section className="space-y-6">
-      {/* Administrator Profile */}
       <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
         <div className="mb-5 flex items-center gap-3">
           <UserRound size={22} className="text-[#008080]" />
@@ -388,7 +455,6 @@ export default function SettingsManagement() {
         </div>
       </div>
 
-      {/* Account Information */}
       <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
         <div className="mb-5 flex items-center gap-3">
           <LockKeyhole size={22} className="text-[#008080]" />
@@ -434,7 +500,6 @@ export default function SettingsManagement() {
         </div>
       </div>
 
-      {/* Editable Foundation Settings */}
       <form
         onSubmit={handleSave}
         className="space-y-6 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm"
@@ -446,7 +511,8 @@ export default function SettingsManagement() {
               Foundation Settings
             </h3>
             <p className="text-sm text-gray-500">
-              Update the organisation's public information and programme settings.
+              Update the organisation's public information and programme
+              settings.
             </p>
           </div>
         </div>
@@ -457,7 +523,7 @@ export default function SettingsManagement() {
             <input
               required
               value={settings.foundation_name}
-              onChange={(e) =>
+              onChange={e =>
                 updateSetting('foundation_name', e.target.value)
               }
               className={inputClass}
@@ -468,30 +534,32 @@ export default function SettingsManagement() {
             Foundation Motto
             <input
               value={settings.motto}
-              onChange={(e) => updateSetting('motto', e.target.value)}
+              onChange={e => updateSetting('motto', e.target.value)}
               className={inputClass}
             />
           </label>
 
           <label className={labelClass}>
             <span className="flex items-center gap-2">
-              <MapPin size={15} /> Location
+              <MapPin size={15} />
+              Location
             </span>
             <input
               value={settings.location}
-              onChange={(e) => updateSetting('location', e.target.value)}
+              onChange={e => updateSetting('location', e.target.value)}
               className={inputClass}
             />
           </label>
 
           <label className={labelClass}>
             <span className="flex items-center gap-2">
-              <Mail size={15} /> Contact Email
+              <Mail size={15} />
+              Contact Email
             </span>
             <input
               type="email"
               value={settings.contact_email}
-              onChange={(e) =>
+              onChange={e =>
                 updateSetting('contact_email', e.target.value)
               }
               className={inputClass}
@@ -504,7 +572,7 @@ export default function SettingsManagement() {
             <input
               type="tel"
               value={settings.contact_phone}
-              onChange={(e) =>
+              onChange={e =>
                 updateSetting('contact_phone', e.target.value)
               }
               className={inputClass}
@@ -514,12 +582,13 @@ export default function SettingsManagement() {
 
           <label className={labelClass}>
             <span className="flex items-center gap-2">
-              <Globe size={15} /> Website URL
+              <Globe size={15} />
+              Website URL
             </span>
             <input
               type="url"
               value={settings.website_url}
-              onChange={(e) =>
+              onChange={e =>
                 updateSetting('website_url', e.target.value)
               }
               className={inputClass}
@@ -537,53 +606,22 @@ export default function SettingsManagement() {
           </div>
 
           <div className="grid gap-5 md:grid-cols-2">
-            <label className={labelClass}>
-              Application Start Date
-              <input
-                type="date"
-                value={settings.application_start_date}
-                onChange={(e) =>
-                  updateSetting('application_start_date', e.target.value)
-                }
-                className={inputClass}
-              />
-            </label>
-
-            <label className={labelClass}>
-              Application End Date
-              <input
-                type="date"
-                value={settings.application_end_date}
-                onChange={(e) =>
-                  updateSetting('application_end_date', e.target.value)
-                }
-                className={inputClass}
-              />
-            </label>
-
-            <label className={labelClass}>
-              Training Start Date
-              <input
-                type="date"
-                value={settings.training_start_date}
-                onChange={(e) =>
-                  updateSetting('training_start_date', e.target.value)
-                }
-                className={inputClass}
-              />
-            </label>
-
-            <label className={labelClass}>
-              Training End Date
-              <input
-                type="date"
-                value={settings.training_end_date}
-                onChange={(e) =>
-                  updateSetting('training_end_date', e.target.value)
-                }
-                className={inputClass}
-              />
-            </label>
+            {([
+              ['application_start_date', 'Application Start Date'],
+              ['application_end_date', 'Application End Date'],
+              ['training_start_date', 'Training Start Date'],
+              ['training_end_date', 'Training End Date'],
+            ] as const).map(([field, label]) => (
+              <label key={field} className={labelClass}>
+                {label}
+                <input
+                  type="date"
+                  value={settings[field]}
+                  onChange={e => updateSetting(field, e.target.value)}
+                  className={inputClass}
+                />
+              </label>
+            ))}
           </div>
         </div>
 
@@ -602,7 +640,7 @@ export default function SettingsManagement() {
                 type="number"
                 min="1"
                 value={settings.minimum_age}
-                onChange={(e) =>
+                onChange={e =>
                   updateSetting('minimum_age', Number(e.target.value))
                 }
                 className={inputClass}
@@ -615,7 +653,7 @@ export default function SettingsManagement() {
                 type="number"
                 min="1"
                 value={settings.maximum_age}
-                onChange={(e) =>
+                onChange={e =>
                   updateSetting('maximum_age', Number(e.target.value))
                 }
                 className={inputClass}
@@ -628,7 +666,7 @@ export default function SettingsManagement() {
                 type="number"
                 min="1"
                 value={settings.maximum_learners}
-                onChange={(e) =>
+                onChange={e =>
                   updateSetting('maximum_learners', e.target.value)
                 }
                 className={inputClass}
@@ -643,7 +681,7 @@ export default function SettingsManagement() {
             <input
               type="checkbox"
               checked={settings.application_open}
-              onChange={(e) =>
+              onChange={e =>
                 updateSetting('application_open', e.target.checked)
               }
               className="mt-1 h-4 w-4 accent-[#008080]"
@@ -653,10 +691,16 @@ export default function SettingsManagement() {
               <span className="block font-semibold text-[#1B365D]">
                 Accept Applications
               </span>
+
               <span className="mt-1 block text-sm text-gray-500">
                 {settings.application_open
-                  ? 'Applications are marked as open in foundation settings.'
-                  : 'Applications are marked as closed in foundation settings.'}
+                  ? 'Enabled. Applicants can submit only within the configured application dates.'
+                  : 'Disabled. New applications are blocked.'}
+              </span>
+
+              <span className="mt-2 block text-xs text-gray-500">
+                Application period: {formatDate(settings.application_start_date)} –{' '}
+                {formatDate(settings.application_end_date)}
               </span>
             </span>
           </label>
@@ -667,7 +711,7 @@ export default function SettingsManagement() {
           <textarea
             rows={4}
             value={settings.application_instructions}
-            onChange={(e) =>
+            onChange={e =>
               updateSetting('application_instructions', e.target.value)
             }
             className={inputClass}
@@ -676,19 +720,29 @@ export default function SettingsManagement() {
         </label>
 
         {error && (
-          <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          <div
+            role="alert"
+            className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+          >
             {error}
           </div>
         )}
 
         {success && (
-          <div className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700">
-            <CheckCircle2 size={18} />
+          <div
+            role="status"
+            className="flex items-start gap-2 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700"
+          >
+            <CheckCircle2 size={18} className="mt-0.5 shrink-0" />
             {success}
           </div>
         )}
 
-        <div className="flex justify-end border-t border-gray-100 pt-5">
+        <div className="flex flex-col gap-3 border-t border-gray-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs text-gray-500">
+            Changes are applied after you select Save Settings.
+          </p>
+
           <button
             type="submit"
             disabled={saving}

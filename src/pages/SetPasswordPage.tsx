@@ -37,11 +37,11 @@ export default function SetPasswordPage() {
           exchangeStarted.current = true
 
           const { error: exchangeError } =
-            await supabase.auth.exchangeCodeForSession(window.location.href)
+            await supabase.auth.exchangeCodeForSession(
+              window.location.href,
+            )
 
-          if (exchangeError) {
-            throw exchangeError
-          }
+          if (exchangeError) throw exchangeError
 
           window.history.replaceState(
             {},
@@ -53,9 +53,7 @@ export default function SetPasswordPage() {
         const { data, error: sessionError } =
           await supabase.auth.getSession()
 
-        if (sessionError) {
-          throw sessionError
-        }
+        if (sessionError) throw sessionError
 
         if (mounted) {
           setHasSession(Boolean(data.session))
@@ -69,20 +67,16 @@ export default function SetPasswordPage() {
           )
         }
       } finally {
-        if (mounted) {
-          setChecking(false)
-        }
+        if (mounted) setChecking(false)
       }
     }
 
-    initialize()
+    void initialize()
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (mounted) {
-        setHasSession(Boolean(session))
-      }
+      if (mounted) setHasSession(Boolean(session))
     })
 
     return () => {
@@ -121,19 +115,16 @@ export default function SetPasswordPage() {
         password,
       })
 
-      if (passwordError) {
-        throw passwordError
-      }
+      if (passwordError) throw passwordError
 
-      // This database function validates the invitation and activates
-      // the instructor account.
       const { error: activationError } = await supabase.rpc(
         'complete_instructor_invitation',
       )
 
       if (activationError) {
         throw new Error(
-          `Your password was saved, but account activation could not be completed. Please contact the administrator. Details: ${activationError.message}`,
+          'Your password was saved, but account activation could not be completed. Please contact the administrator. ' +
+            activationError.message,
         )
       }
 
@@ -153,64 +144,78 @@ export default function SetPasswordPage() {
     }
   }
 
+  const inputClass =
+    'block w-full min-w-0 rounded-xl border border-slate-300 bg-white py-3.5 pl-4 pr-12 text-base leading-normal text-brand-navy placeholder:text-slate-400 outline-none transition focus:border-brand-teal focus:ring-2 focus:ring-brand-teal/20'
+
+  const labelClass =
+    'mb-2 block text-sm font-semibold leading-5 text-brand-navy'
+
   if (checking) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+      <main className="flex min-h-screen items-center justify-center bg-brand-offwhite px-4">
         <div className="text-center">
-          <LoaderCircle className="mx-auto mb-4 h-8 w-8 animate-spin text-emerald-700" />
+          <LoaderCircle className="mx-auto mb-4 h-9 w-9 animate-spin text-brand-teal" />
           <p className="text-sm text-slate-600">
             Verifying your invitation...
           </p>
         </div>
-      </div>
+      </main>
     )
   }
 
   if (!hasSession) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
-        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-          <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-red-50">
-            <AlertCircle className="h-6 w-6 text-red-600" />
+      <main className="flex min-h-screen items-center justify-center bg-brand-offwhite px-4 py-12">
+        <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-7 shadow-lg sm:p-9">
+          <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50">
+            <AlertCircle className="h-7 w-7 text-red-600" />
           </div>
 
-          <h1 className="text-2xl font-bold text-slate-900">
+          <p className="mb-2 text-xs font-extrabold uppercase tracking-[0.18em] text-brand-teal">
+            EKE FOUNDATION
+          </p>
+
+          <h1 className="font-heading text-2xl font-extrabold leading-tight text-brand-navy">
             Invitation link unavailable
           </h1>
 
-          <p className="mt-3 text-sm leading-6 text-slate-600">
+          <p className="mt-4 text-sm leading-6 text-slate-600">
             {error ||
               'We could not verify your invitation. The link may have expired or already been used.'}
           </p>
 
-          <p className="mt-3 text-sm text-slate-600">
+          <p className="mt-3 text-sm leading-6 text-slate-600">
             Please contact the EKE Foundation administrator to request a new
             invitation.
           </p>
 
           <Link
             to="/login"
-            className="mt-6 inline-flex w-full items-center justify-center rounded-xl bg-emerald-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800"
+            className="mt-7 flex w-full items-center justify-center rounded-xl bg-brand-navy px-5 py-3.5 text-sm font-bold !text-white transition-all duration-300 hover:-translate-y-0.5 hover:bg-brand-teal hover:shadow-lg"
           >
             Go to login
           </Link>
         </div>
-      </div>
+      </main>
     )
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-        <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50">
-          <LockKeyhole className="h-7 w-7 text-emerald-700" />
+    <main className="flex min-h-screen items-center justify-center bg-brand-offwhite px-4 py-12">
+      <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-lg sm:p-9">
+        <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-light text-brand-teal">
+          <LockKeyhole size={27} />
         </div>
 
         {success ? (
-          <div className="text-center">
-            <CheckCircle2 className="mx-auto mb-4 h-12 w-12 text-emerald-600" />
+          <div className="py-5 text-center">
+            <CheckCircle2 className="mx-auto mb-5 h-14 w-14 text-emerald-600" />
 
-            <h1 className="text-2xl font-bold text-slate-900">
+            <p className="mb-2 text-xs font-extrabold uppercase tracking-[0.18em] text-brand-teal">
+              EKE FOUNDATION
+            </p>
+
+            <h1 className="font-heading text-2xl font-extrabold text-brand-navy">
               Account activated
             </h1>
 
@@ -221,11 +226,11 @@ export default function SetPasswordPage() {
           </div>
         ) : (
           <>
-            <p className="mb-2 text-sm font-semibold uppercase tracking-wider text-emerald-700">
-              EKE Foundation
+            <p className="mb-2 text-xs font-extrabold uppercase tracking-[0.18em] text-brand-teal">
+              EKE FOUNDATION
             </p>
 
-            <h1 className="text-2xl font-bold text-slate-900">
+            <h1 className="font-heading text-3xl font-extrabold leading-tight text-brand-navy">
               Set your password
             </h1>
 
@@ -235,18 +240,18 @@ export default function SetPasswordPage() {
             </p>
 
             {error && (
-              <div className="mt-5 flex gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+              <div
+                role="alert"
+                className="mt-6 flex gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-700"
+              >
                 <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
                 <p>{error}</p>
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="mt-7 space-y-5">
-              <div>
-                <label
-                  htmlFor="password"
-                  className="mb-2 block text-sm font-medium text-slate-700"
-                >
+            <form onSubmit={handleSubmit} className="mt-7 space-y-6">
+              <div className="min-w-0">
+                <label htmlFor="password" className={labelClass}>
                   New password
                 </label>
 
@@ -260,33 +265,31 @@ export default function SetPasswordPage() {
                     minLength={8}
                     autoComplete="new-password"
                     required
-                    className="w-full rounded-xl border border-slate-300 px-4 py-3 pr-12 text-sm outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                    className={inputClass}
                   />
 
                   <button
                     type="button"
                     onClick={() => setShowPassword((current) => !current)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800"
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-pressed={showPassword}
+                    className="absolute right-2.5 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-brand-navy"
                   >
                     {showPassword ? (
-                      <EyeOff className="h-5 w-5" />
+                      <EyeOff size={19} />
                     ) : (
-                      <Eye className="h-5 w-5" />
+                      <Eye size={19} />
                     )}
                   </button>
                 </div>
 
-                <p className="mt-2 text-xs text-slate-500">
+                <p className="mt-2 text-xs leading-5 text-slate-500">
                   Use at least 8 characters.
                 </p>
               </div>
 
-              <div>
-                <label
-                  htmlFor="confirmPassword"
-                  className="mb-2 block text-sm font-medium text-slate-700"
-                >
+              <div className="min-w-0">
+                <label htmlFor="confirmPassword" className={labelClass}>
                   Confirm password
                 </label>
 
@@ -299,9 +302,10 @@ export default function SetPasswordPage() {
                       setConfirmPassword(event.target.value)
                     }
                     placeholder="Enter your password again"
+                    minLength={8}
                     autoComplete="new-password"
                     required
-                    className="w-full rounded-xl border border-slate-300 px-4 py-3 pr-12 text-sm outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                    className={inputClass}
                   />
 
                   <button
@@ -309,15 +313,18 @@ export default function SetPasswordPage() {
                     onClick={() =>
                       setShowConfirmPassword((current) => !current)
                     }
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800"
                     aria-label={
-                      showConfirmPassword ? 'Hide password' : 'Show password'
+                      showConfirmPassword
+                        ? 'Hide confirm password'
+                        : 'Show confirm password'
                     }
+                    aria-pressed={showConfirmPassword}
+                    className="absolute right-2.5 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-brand-navy"
                   >
                     {showConfirmPassword ? (
-                      <EyeOff className="h-5 w-5" />
+                      <EyeOff size={19} />
                     ) : (
-                      <Eye className="h-5 w-5" />
+                      <Eye size={19} />
                     )}
                   </button>
                 </div>
@@ -326,11 +333,11 @@ export default function SetPasswordPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-navy px-5 py-3.5 text-sm font-bold !text-white transition-all duration-300 hover:-translate-y-0.5 hover:bg-brand-teal hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting ? (
                   <>
-                    <LoaderCircle className="h-5 w-5 animate-spin" />
+                    <LoaderCircle size={19} className="animate-spin" />
                     Activating account...
                   </>
                 ) : (
@@ -341,6 +348,6 @@ export default function SetPasswordPage() {
           </>
         )}
       </div>
-    </div>
+    </main>
   )
 }

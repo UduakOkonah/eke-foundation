@@ -90,7 +90,7 @@ const faqs = [
   {
     question: 'How can I contact EKE?',
     answer:
-      'You can use the contact information and location details on this page. An official email contact will be added when it is confirmed.',
+      'You can reach EKE by email at ekeskillsacademy@gmail.com or visit our contact page for location details.'
   },
 ]
 
@@ -441,8 +441,15 @@ function ContactPage() {
                     Email Enquiries
                   </h3>
                   <p className="mt-2 text-sm leading-6 text-slate-600">
-                    Our official email contact will be published here once confirmed.
+                    Have a question or want to work with EKE? Send us an email.
                   </p>
+                  <a
+                    href="mailto:ekeskillsacademy@gmail.com"
+                    className="mt-3 inline-flex items-center gap-2 text-sm font-bold text-brand-teal transition-colors hover:text-brand-navy hover:underline"
+                  >
+                    ekeskillsacademy@gmail.com
+                    <ArrowUpRight size={15} />
+                  </a>
                 </div>
               </div>
             </div>

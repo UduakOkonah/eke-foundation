@@ -23,8 +23,13 @@ import InstructorContent from '../components/instructor/InstructorContent'
 import InstructorAssessments from '../components/instructor/InstructorAssessments'
 import InstructorSubmissions from '../components/instructor/InstructorSubmissions'
 import InstructorSchedule from '../components/instructor/InstructorSchedule'
+import InstructorAgreementPage from '../components/instructor/InstructorAgreementPage'
 
 import type { InstructorCourse } from '../components/instructor/types'
+
+const AGREEMENT_VERSION = 'EKE-INSTRUCTOR-2026-12-29-V1'
+
+type EngagementType = 'paid' | 'volunteer'
 
 type DashboardSection =
   | 'overview'
@@ -63,14 +68,22 @@ export default function InstructorDashboard() {
   const [profile, setProfile] = useState<InstructorProfile | null>(null)
   const [courses, setCourses] = useState<InstructorCourse[]>([])
   const [learnerCount, setLearnerCount] = useState(0)
+  const [engagementType, setEngagementType] =
+    useState<EngagementType | null>(null)
+
+  const [agreementAccepted, setAgreementAccepted] = useState(false)
   const [activeSection, setActiveSection] =
     useState<DashboardSection>('overview')
+
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
 
   const loadDashboard = useCallback(async () => {
+    setLoading(true)
+    setError('')
+
     try {
       const {
         data: { user },
@@ -86,7 +99,9 @@ export default function InstructorDashboard() {
 
       const { data: profileData, error: profileError } = await supabase
         .from('profiles')
-        .select('id, full_name, avatar_url, role')
+        .select(
+          'id, full_name, avatar_url, role, instructor_engagement_type',
+        )
         .eq('id', user.id)
         .single()
 
@@ -102,6 +117,29 @@ export default function InstructorDashboard() {
         avatar_url: profileData.avatar_url,
       })
 
+      const assignedEngagement = profileData.instructor_engagement_type
+
+      if (
+        assignedEngagement === 'paid' ||
+        assignedEngagement === 'volunteer'
+      ) {
+        setEngagementType(assignedEngagement)
+      } else {
+        setEngagementType(null)
+      }
+
+      const { data: acceptanceData, error: acceptanceError } =
+        await supabase
+          .from('instructor_agreement_acceptances')
+          .select('id')
+          .eq('instructor_id', user.id)
+          .eq('agreement_version', AGREEMENT_VERSION)
+          .maybeSingle()
+
+      if (acceptanceError) throw acceptanceError
+
+      setAgreementAccepted(Boolean(acceptanceData))
+
       const { data: assignmentData, error: assignmentError } =
         await supabase
           .from('course_instructors')
@@ -111,6 +149,7 @@ export default function InstructorDashboard() {
       if (assignmentError) throw assignmentError
 
       const assignments = (assignmentData || []) as CourseAssignment[]
+
       const courseIds = [
         ...new Set(assignments.map((assignment) => assignment.course_id)),
       ]
@@ -118,7 +157,6 @@ export default function InstructorDashboard() {
       if (courseIds.length === 0) {
         setCourses([])
         setLearnerCount(0)
-        setError('')
         return
       }
 
@@ -130,7 +168,9 @@ export default function InstructorDashboard() {
 
       if (courseError) throw courseError
 
-      setCourses((courseData || []) as InstructorCourse[])
+      const assignedCourses = (courseData || []) as InstructorCourse[]
+
+      setCourses(assignedCourses)
 
       const { data: enrollmentData, error: enrollmentError } =
         await supabase
@@ -145,11 +185,12 @@ export default function InstructorDashboard() {
       )
 
       setLearnerCount(uniqueLearnerIds.size)
-      setError('')
     } catch (err) {
       setProfile(null)
       setCourses([])
       setLearnerCount(0)
+      setAgreementAccepted(false)
+
       setError(
         err instanceof Error
           ? err.message
@@ -160,21 +201,25 @@ export default function InstructorDashboard() {
     }
   }, [])
 
-  useEffect(() => {
-    let cancelled = false
+useEffect(() => {
+  let cancelled = false
 
-    Promise.resolve().then(() => {
-      if (!cancelled) void loadDashboard()
-    })
+  const initializeDashboard = async () => {
+    await Promise.resolve()
 
-    return () => {
-      cancelled = true
+    if (!cancelled) {
+      await loadDashboard()
     }
-  }, [loadDashboard])
+  }
+
+  void initializeDashboard()
+
+  return () => {
+    cancelled = true
+  }
+}, [loadDashboard])
 
   const handleRefresh = async () => {
-    setLoading(true)
-    setError('')
     await loadDashboard()
   }
 
@@ -200,15 +245,79 @@ export default function InstructorDashboard() {
 
   const instructorName = profile?.full_name || 'Instructor'
 
+  const isSkillsTrainingInstructor = courses.some(
+    (course) =>
+      String(course.category || '').trim().toLowerCase() ===
+      'skills training',
+  )
+
+  const effectiveEngagementType = isSkillsTrainingInstructor
+    ? 'paid'
+    : engagementType
+
+  if (loading) {
+    return (
+      <div className="flex h-screen flex-col items-center justify-center gap-4 overflow-hidden bg-[#0b1424] text-white">
+        <div className="h-9 w-9 animate-spin rounded-full border-2 border-teal-300/20 border-t-teal-300" />
+        <p className="text-sm text-slate-400">
+          Loading your instructor workspace...
+        </p>
+      </div>
+    )
+  }
+
+  if (!profile) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#0b1424] p-6 text-white">
+        <div className="max-w-md rounded-2xl border border-white/10 bg-[#111d30] p-8 text-center">
+          <GraduationCap size={35} className="mx-auto text-slate-500" />
+
+          <h2 className="mt-4 font-semibold">
+            Instructor workspace unavailable
+          </h2>
+
+          <p className="mt-2 text-sm text-slate-400">
+            {error ||
+              'Sign in with an authorised instructor account to continue.'}
+          </p>
+
+          <button
+            type="button"
+            onClick={() => void handleSignOut()}
+            disabled={signingOut}
+            className="mt-6 rounded-xl bg-teal-400 px-5 py-3 text-sm font-semibold text-slate-950 disabled:opacity-50"
+          >
+            {signingOut ? 'Signing out...' : 'Sign out'}
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  if (!agreementAccepted) {
+    return (
+      <InstructorAgreementPage
+        instructorName={instructorName}
+        courseTitles={courses.map((course) => course.title)}
+        engagementType={effectiveEngagementType}
+        isSkillsTrainingInstructor={isSkillsTrainingInstructor}
+        onAccepted={() => {
+          setAgreementAccepted(true)
+          setError('')
+        }}
+      />
+    )
+  }
+
   return (
-    <div className="min-h-screen bg-[#0b1424] text-white">
-      <div className="flex min-h-screen">
+    <div className="h-screen overflow-hidden bg-[#0b1424] text-white">
+      <div className="flex h-full overflow-hidden">
         <aside
-          className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-white/10 bg-[#101c30] transition-transform duration-300 lg:static lg:translate-x-0 ${
+          className={`fixed inset-y-0 left-0 z-50 flex h-screen w-72 flex-col border-r border-white/10 bg-[#101c30] transition-transform duration-300 lg:static lg:translate-x-0 ${
             mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
-          <div className="flex h-20 items-center justify-between border-b border-white/10 px-6">
+          <div className="flex h-20 shrink-0 items-center justify-between border-b border-white/10 px-6">
             <div>
               <h2 className="text-xl font-bold tracking-wide text-white">
                 EKE <span className="text-teal-300">FOUNDATION</span>
@@ -228,9 +337,9 @@ export default function InstructorDashboard() {
             </button>
           </div>
 
-          <div className="border-b border-white/10 p-5">
+          <div className="shrink-0 border-b border-white/10 p-5">
             <div className="flex items-center gap-3">
-              {profile?.avatar_url ? (
+              {profile.avatar_url ? (
                 <img
                   src={profile.avatar_url}
                   alt="Instructor profile"
@@ -244,14 +353,14 @@ export default function InstructorDashboard() {
 
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-white">
-                  {loading ? 'Loading profile...' : instructorName}
+                  {instructorName}
                 </p>
                 <p className="mt-1 text-xs text-slate-400">Instructor</p>
               </div>
             </div>
           </div>
 
-          <nav className="flex-1 space-y-2 overflow-y-auto p-4">
+          <nav className="min-h-0 flex-1 space-y-2 overflow-y-auto p-4">
             <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">
               Workspace
             </p>
@@ -278,7 +387,7 @@ export default function InstructorDashboard() {
             })}
           </nav>
 
-          <div className="border-t border-white/10 p-4">
+          <div className="shrink-0 border-t border-white/10 p-4">
             <button
               type="button"
               onClick={() => void handleSignOut()}
@@ -300,8 +409,8 @@ export default function InstructorDashboard() {
           />
         )}
 
-        <main className="min-w-0 flex-1">
-          <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-white/10 bg-[#0b1424]/95 px-4 backdrop-blur-xl sm:px-7">
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          <header className="z-30 flex h-20 shrink-0 items-center justify-between border-b border-white/10 bg-[#0b1424]/95 px-4 backdrop-blur-xl sm:px-7">
             <div className="flex items-center gap-3">
               <button
                 type="button"
@@ -336,77 +445,55 @@ export default function InstructorDashboard() {
             </button>
           </header>
 
-          <div className="mx-auto max-w-7xl p-4 sm:p-7 lg:p-9">
-            {error && (
-              <div className="mb-6 flex items-start gap-3 rounded-xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-300">
-                <Activity size={18} className="mt-0.5 shrink-0" />
-                <div>
-                  <p className="font-semibold">Dashboard error</p>
-                  <p className="mt-1">{error}</p>
+          <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
+            <div className="mx-auto max-w-7xl p-4 sm:p-7 lg:p-9">
+              {error && (
+                <div className="mb-6 flex items-start gap-3 rounded-xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-300">
+                  <Activity size={18} className="mt-0.5 shrink-0" />
+                  <div>
+                    <p className="font-semibold">Dashboard error</p>
+                    <p className="mt-1">{error}</p>
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {loading ? (
-              <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4">
-                <div className="h-9 w-9 animate-spin rounded-full border-2 border-teal-300/20 border-t-teal-300" />
-                <p className="text-sm text-slate-400">
-                  Loading your instructor workspace...
-                </p>
-              </div>
-            ) : profile ? (
-              <>
-                {activeSection === 'overview' && (
-                  <InstructorOverview
-                    instructorName={instructorName}
-                    courses={courses}
-                    learnerCount={learnerCount}
-                    loading={loading}
-                  />
-                )}
-
-                {activeSection === 'courses' && (
-                  <InstructorCourses
-                    courses={courses}
-                    loading={loading}
-                    onSelectCourse={() => navigate('learners')}
-                  />
-                )}
-
-                {activeSection === 'learners' && (
-                  <InstructorLearners courses={courses} />
-                )}
-
-                {activeSection === 'content' && (
-                  <InstructorContent courses={courses} />
-                )}
-
-                {activeSection === 'assessments' && (
-                  <InstructorAssessments courses={courses} />
-                )}
-
-                {activeSection === 'submissions' && (
-                  <InstructorSubmissions courses={courses} />
-                )}
-
-                {activeSection === 'schedule' && (
-                  <InstructorSchedule courses={courses} />
-                )}
-              </>
-            ) : (
-              <div className="rounded-2xl border border-white/10 bg-[#111d30] p-8 text-center">
-                <GraduationCap
-                  size={35}
-                  className="mx-auto text-slate-500"
+              {activeSection === 'overview' && (
+                <InstructorOverview
+                  instructorName={instructorName}
+                  courses={courses}
+                  learnerCount={learnerCount}
+                  loading={loading}
                 />
-                <h2 className="mt-4 font-semibold text-white">
-                  Instructor workspace unavailable
-                </h2>
-                <p className="mt-2 text-sm text-slate-400">
-                  Sign in with an authorised instructor account to continue.
-                </p>
-              </div>
-            )}
+              )}
+
+              {activeSection === 'courses' && (
+                <InstructorCourses
+                  courses={courses}
+                  loading={loading}
+                  onSelectCourse={() => navigate('learners')}
+                />
+              )}
+
+              {activeSection === 'learners' && (
+                <InstructorLearners courses={courses} />
+              )}
+
+              {activeSection === 'content' && (
+                <InstructorContent courses={courses} />
+              )}
+
+              {activeSection === 'assessments' && (
+                <InstructorAssessments courses={courses} />
+              )}
+
+              {activeSection === 'submissions' && (
+                <InstructorSubmissions courses={courses} />
+              )}
+
+              {activeSection === 'schedule' && (
+                <InstructorSchedule courses={courses} />
+              )}
+            </div>
           </div>
         </main>
       </div>

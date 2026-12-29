@@ -161,6 +161,7 @@ const stagger = {
   },
 }
 
+
 function CourseCard({
   course,
   index,
@@ -201,12 +202,9 @@ function CourseCard({
         {course.description}
       </p>
 
-      <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4">
+      <div className="mt-6 border-t border-slate-100 pt-4">
         <span className="text-xs font-bold text-slate-500">
           Course option {index + 1}
-        </span>
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-light text-brand-teal transition-all duration-300 group-hover:bg-brand-teal group-hover:text-white">
-          <ArrowUpRight size={17} />
         </span>
       </div>
 
