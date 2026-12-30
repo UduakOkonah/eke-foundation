@@ -16,52 +16,44 @@ import { supabase } from '../lib/supabase'
 export default function SetPasswordPage() {
   const navigate = useNavigate()
 
-  const [token, setToken] = useState('')
-  const [validInvitation, setValidInvitation] = useState(false)
-  const [checking, setChecking] = useState(true)
+  // Capture the invitation token before the URL is cleaned.
+  // This is safe when React Strict Mode runs effects more than once.
+  const [invitation] = useState(() => {
+    const candidate =
+      new URLSearchParams(window.location.search).get('token')?.trim() ?? ''
+
+    const valid = /^[a-f0-9]{64}$/i.test(candidate)
+
+    return {
+      token: valid ? candidate : '',
+      valid,
+      error: valid
+        ? ''
+        : 'Your invitation link is invalid or incomplete. Please request a new invitation.',
+    }
+  })
+
+  const token = invitation.token
+  const validInvitation = invitation.valid
+
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(invitation.error)
   const [success, setSuccess] = useState(false)
 
+  // Remove the token from the browser address bar after capturing it.
   useEffect(() => {
-    let cancelled = false
+    const cleanUrl = new URL(window.location.href)
+    cleanUrl.searchParams.delete('token')
 
-    const initialize = Promise.resolve().then(() => {
-      const params = new URLSearchParams(window.location.search)
-      const invitationToken = params.get('token')?.trim() ?? ''
-
-      const cleanUrl = new URL(window.location.href)
-      cleanUrl.searchParams.delete('token')
-
-      window.history.replaceState(
-        {},
-        document.title,
-        `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`,
-      )
-
-      if (cancelled) return
-
-      if (!/^[a-f0-9]{64}$/i.test(invitationToken)) {
-        setError(
-          'Your invitation link is invalid or incomplete. Please request a new invitation.',
-        )
-        setChecking(false)
-        return
-      }
-
-      setToken(invitationToken)
-      setValidInvitation(true)
-      setChecking(false)
-    })
-
-    return () => {
-      cancelled = true
-      void initialize
-    }
+    window.history.replaceState(
+      {},
+      document.title,
+      `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`,
+    )
   }, [])
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -134,19 +126,6 @@ export default function SetPasswordPage() {
     } finally {
       setLoading(false)
     }
-  }
-
-  if (checking) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-        <div className="text-center">
-          <Loader2 className="mx-auto h-9 w-9 animate-spin text-blue-700" />
-          <p className="mt-4 text-sm text-slate-600">
-            Checking your invitation...
-          </p>
-        </div>
-      </main>
-    )
   }
 
   return (
