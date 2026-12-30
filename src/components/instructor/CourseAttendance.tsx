@@ -58,7 +58,7 @@ const formatDate = (value: string) =>
     timeZone: 'Africa/Lagos',
   })
 
-export default function InstructorAttendance({ courses }: Props) {
+export default function CourseAttendance({ courses }: Props) {
   const [sessions, setSessions] = useState<ClassSession[]>([])
   const [selectedCourse, setSelectedCourse] = useState('')
   const [selectedSession, setSelectedSession] = useState('')

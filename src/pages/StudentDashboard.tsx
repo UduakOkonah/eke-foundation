@@ -1,4 +1,4 @@
-
+import BibleClassScanner from '../components/student/BibleClassScanner'
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -691,6 +691,9 @@ function AttendanceSection({ attendance }: { attendance: Attendance[] }) {
   return (
     <>
       <PageHeading eyebrow="Your commitment" title="Attendance" description="Review your recorded attendance and stay consistent with your scheduled sessions." />
+      <div className="mt-6">
+        <BibleClassScanner />
+      </div>
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard icon={ClipboardCheck} label="Attendance rate" value={rate === null ? 'No records' : `${rate}%`} detail="Recorded sessions" />
         <StatCard icon={Check} label="Attended" value={String(present)} detail="Present or late" />

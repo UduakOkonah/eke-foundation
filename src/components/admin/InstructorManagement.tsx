@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
   UserRoundCheck,
   Search,
@@ -15,6 +15,7 @@ import {
   Send,
   UserPlus,
   CheckCircle2,
+  RotateCcw,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 
@@ -23,6 +24,7 @@ type Instructor = {
   full_name: string
   phone: string | null
   role: string
+  is_activated: boolean
 }
 
 type CourseAssignment = {
@@ -69,6 +71,7 @@ export default function InstructorManagement() {
   const [inviteSaving, setInviteSaving] = useState(false)
   const [removingId, setRemovingId] = useState('')
   const [cancellingId, setCancellingId] = useState('')
+  const [restoringId, setRestoringId] = useState('')
   const [deletingInstructorId, setDeletingInstructorId] = useState('')
 
   const [error, setError] = useState('')
@@ -87,9 +90,8 @@ export default function InstructorManagement() {
       ] = await Promise.all([
         supabase
           .from('profiles')
-          .select('id, full_name, phone, role')
+          .select('id, full_name, phone, role, is_activated')
           .eq('role', 'instructor')
-          .eq('is_activated', true)
           .order('full_name', { ascending: true }),
 
         supabase
@@ -133,11 +135,18 @@ export default function InstructorManagement() {
   }, [])
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void refreshData()
-    }, 0)
+    let cancelled = false
 
-    return () => window.clearTimeout(timer)
+    const task = Promise.resolve().then(() => {
+      if (!cancelled) {
+        void refreshData()
+      }
+    })
+
+    return () => {
+      cancelled = true
+      void task
+    }
   }, [refreshData])
 
   const filteredInstructors = useMemo(() => {
@@ -151,24 +160,27 @@ export default function InstructorManagement() {
     })
   }, [instructors, search])
 
-  const visibleInvitations = useMemo(
-    () => invitations.filter((invitation) => invitation.status !== 'Cancelled'),
-    [invitations]
-  )
-
   const filteredInvitations = useMemo(() => {
     const term = search.trim().toLowerCase()
 
-    return visibleInvitations.filter((invitation) => {
+    return invitations.filter((invitation) => {
       return (
         invitation.full_name.toLowerCase().includes(term) ||
         invitation.email.toLowerCase().includes(term) ||
         (invitation.phone ?? '').toLowerCase().includes(term)
       )
     })
-  }, [visibleInvitations, search])
+  }, [invitations, search])
 
-  const pendingInvitations = visibleInvitations.filter(
+  const activeInstructors = instructors.filter(
+    (instructor) => instructor.is_activated
+  )
+
+  const inactiveInstructors = instructors.filter(
+    (instructor) => !instructor.is_activated
+  )
+
+  const pendingInvitations = invitations.filter(
     (invitation) => invitation.status === 'Pending'
   )
 
@@ -196,7 +208,7 @@ export default function InstructorManagement() {
   )
 
   const handleInviteInstructor = async (
-    event: React.FormEvent<HTMLFormElement>
+    event: FormEvent<HTMLFormElement>
   ) => {
     event.preventDefault()
 
@@ -258,7 +270,7 @@ export default function InstructorManagement() {
 
   const handleCancelInvitation = async (invitation: Invitation) => {
     const confirmed = window.confirm(
-      `Permanently delete the invitation for ${invitation.email}? This cannot be undone.`
+      `Cancel the pending invitation for ${invitation.email}?\n\nThe invitation record will be preserved in your history.`
     )
 
     if (!confirmed) return
@@ -268,31 +280,87 @@ export default function InstructorManagement() {
     setSuccess('')
 
     try {
-      const { data, error: deleteError } = await supabase
+      const { data, error: updateError } = await supabase
         .from('instructor_invitations')
-        .delete()
+        .update({ status: 'Cancelled' })
         .eq('id', invitation.id)
         .eq('status', 'Pending')
         .select('id')
+        .maybeSingle()
 
-      if (deleteError) throw deleteError
+      if (updateError) throw updateError
 
-      if (!data || data.length === 0) {
+      if (!data) {
         throw new Error(
-          'This invitation was not deleted. It may no longer be pending.'
+          'This invitation could not be cancelled. It may no longer be pending.'
         )
       }
 
-      setSuccess(`Invitation for ${invitation.email} deleted.`)
+      setSuccess(`Invitation for ${invitation.email} cancelled.`)
       await refreshData()
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : 'Unable to delete this invitation.'
+          : 'Unable to cancel this invitation.'
       )
     } finally {
       setCancellingId('')
+    }
+  }
+
+  const handleRestoreInstructor = async (instructor: Instructor) => {
+    const confirmed = window.confirm(
+      `Restore ${instructor.full_name}'s instructor account?\n\nTheir existing account will be reactivated. Existing course assignments will be preserved.`
+    )
+
+    if (!confirmed) return
+
+    setRestoringId(instructor.id)
+    setError('')
+    setSuccess('')
+
+    try {
+      const { data, error: functionError } =
+        await supabase.functions.invoke('restore-instructor', {
+          body: {
+            instructor_id: instructor.id,
+          },
+        })
+
+      if (functionError) {
+        throw new Error(
+          data?.error ??
+            functionError.message ??
+            'Unable to restore this instructor.'
+        )
+      }
+
+      if (!data?.success) {
+        throw new Error(
+          data?.error ?? 'The instructor account could not be restored.'
+        )
+      }
+
+      setSelectedInstructor((current) =>
+        current?.id === instructor.id
+          ? { ...current, is_activated: true }
+          : current
+      )
+
+      setSuccess(
+        data.message ?? `${instructor.full_name}'s account has been restored.`
+      )
+
+      await refreshData()
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to restore this instructor.'
+      )
+    } finally {
+      setRestoringId('')
     }
   }
 
@@ -346,6 +414,11 @@ export default function InstructorManagement() {
   const handleAssignCourse = async () => {
     if (!selectedInstructor || !selectedCourseId) {
       setError('Please select a course first.')
+      return
+    }
+
+    if (!selectedInstructor.is_activated) {
+      setError('Restore this instructor before assigning new courses.')
       return
     }
 
@@ -439,6 +512,19 @@ export default function InstructorManagement() {
     })
   }
 
+  const getInvitationStatusStyle = (status: string) => {
+    switch (status) {
+      case 'Accepted':
+        return 'bg-teal-50 text-teal-700'
+      case 'Cancelled':
+        return 'bg-red-50 text-red-700'
+      case 'Pending':
+        return 'bg-amber-50 text-amber-700'
+      default:
+        return 'bg-slate-100 text-slate-600'
+    }
+  }
+
   return (
     <section className="space-y-5">
       <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
@@ -453,7 +539,7 @@ export default function InstructorManagement() {
                 Instructor Management
               </h2>
               <p className="mt-1 text-sm text-slate-500">
-                Invite instructors and manage their course assignments.
+                Invite, restore and manage instructor accounts and course assignments.
               </p>
             </div>
           </div>
@@ -588,11 +674,25 @@ export default function InstructorManagement() {
           </form>
         )}
 
-        <div className="mt-6 grid gap-3 sm:grid-cols-3">
+        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-xl bg-[#F4F6F9] p-4">
             <p className="text-xs text-slate-500">Total Instructors</p>
             <p className="mt-1 text-2xl font-bold text-[#1B365D]">
               {instructors.length}
+            </p>
+          </div>
+
+          <div className="rounded-xl bg-[#F4F6F9] p-4">
+            <p className="text-xs text-slate-500">Active Instructors</p>
+            <p className="mt-1 text-2xl font-bold text-teal-700">
+              {activeInstructors.length}
+            </p>
+          </div>
+
+          <div className="rounded-xl bg-[#F4F6F9] p-4">
+            <p className="text-xs text-slate-500">Inactive Instructors</p>
+            <p className="mt-1 text-2xl font-bold text-amber-700">
+              {inactiveInstructors.length}
             </p>
           </div>
 
@@ -603,7 +703,7 @@ export default function InstructorManagement() {
             </p>
           </div>
 
-          <div className="rounded-xl bg-[#F4F6F9] p-4">
+          <div className="rounded-xl bg-[#F4F6F9] p-4 sm:col-span-2 lg:col-span-4">
             <p className="text-xs text-slate-500">Course Assignments</p>
             <p className="mt-1 text-2xl font-bold text-[#1B365D]">
               {assignments.length}
@@ -637,17 +737,23 @@ export default function InstructorManagement() {
         ) : (
           <>
             <div className="mt-7">
-              <h3 className="font-bold text-[#1B365D]">
-                Instructor Accounts
-              </h3>
+              <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                <h3 className="font-bold text-[#1B365D]">
+                  Instructor Accounts
+                </h3>
+                <p className="text-xs text-slate-400">
+                  Active and inactive instructor profiles
+                </p>
+              </div>
 
               <div className="mt-4 overflow-x-auto">
-                <table className="w-full min-w-[600px] text-left text-sm">
+                <table className="w-full min-w-[720px] text-left text-sm">
                   <thead>
                     <tr className="border-b border-slate-100 text-xs uppercase text-slate-400">
                       <th className="pb-3">Instructor</th>
                       <th className="pb-3">Phone</th>
                       <th className="pb-3">Assigned Courses</th>
+                      <th className="pb-3">Account Status</th>
                       <th className="pb-3">Action</th>
                     </tr>
                   </thead>
@@ -663,7 +769,9 @@ export default function InstructorManagement() {
                             {instructor.full_name}
                           </p>
                           <p className="mt-1 text-xs text-slate-400">
-                            Active instructor account
+                            {instructor.is_activated
+                              ? 'Instructor account'
+                              : 'Inactive instructor account'}
                           </p>
                         </td>
 
@@ -678,19 +786,54 @@ export default function InstructorManagement() {
                         </td>
 
                         <td className="py-4">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedInstructor(instructor)
-                              setSelectedCourseId('')
-                              setError('')
-                              setSuccess('')
-                            }}
-                            className="inline-flex items-center gap-2 font-semibold text-[#008080] hover:underline"
+                          <span
+                            className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                              instructor.is_activated
+                                ? 'bg-teal-50 text-teal-700'
+                                : 'bg-amber-50 text-amber-700'
+                            }`}
                           >
-                            <Eye size={16} />
-                            Manage
-                          </button>
+                            {instructor.is_activated ? 'Active' : 'Inactive'}
+                          </span>
+                        </td>
+
+                        <td className="py-4">
+                          <div className="flex items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedInstructor(instructor)
+                                setSelectedCourseId('')
+                                setError('')
+                                setSuccess('')
+                              }}
+                              className="inline-flex items-center gap-2 font-semibold text-[#008080] hover:underline"
+                            >
+                              <Eye size={16} />
+                              Manage
+                            </button>
+
+                            {!instructor.is_activated && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void handleRestoreInstructor(instructor)
+                                }
+                                disabled={restoringId === instructor.id}
+                                className="inline-flex items-center gap-1 rounded-lg bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-700 hover:bg-teal-100 disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                {restoringId === instructor.id ? (
+                                  <RefreshCw
+                                    size={14}
+                                    className="animate-spin"
+                                  />
+                                ) : (
+                                  <RotateCcw size={14} />
+                                )}
+                                Restore
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -698,12 +841,12 @@ export default function InstructorManagement() {
                     {filteredInstructors.length === 0 && (
                       <tr>
                         <td
-                          colSpan={4}
+                          colSpan={5}
                           className="py-10 text-center text-slate-400"
                         >
                           {search.trim()
                             ? 'No instructors match your search.'
-                            : 'No active instructor accounts have been created yet.'}
+                            : 'No instructor accounts have been created yet.'}
                         </td>
                       </tr>
                     )}
@@ -719,6 +862,10 @@ export default function InstructorManagement() {
                   Instructor Invitations
                 </h3>
               </div>
+
+              <p className="mt-1 text-sm text-slate-500">
+                View pending, accepted and cancelled invitation records.
+              </p>
 
               <div className="mt-4 space-y-3">
                 {filteredInvitations.map((invitation) => {
@@ -744,17 +891,15 @@ export default function InstructorManagement() {
                             <Clock size={13} />
                             Invited {formatDate(invitation.invited_at)}
                           </span>
-                          <span>Expires {formatDate(invitation.expires_at)}</span>
+                          <span>
+                            Expires {formatDate(invitation.expires_at)}
+                          </span>
                         </div>
                       </div>
 
                       <div className="flex shrink-0 items-center gap-3">
                         <span
-                          className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                            status === 'Accepted'
-                              ? 'bg-teal-50 text-teal-700'
-                              : 'bg-amber-50 text-amber-700'
-                          }`}
+                          className={`rounded-full px-3 py-1 text-xs font-semibold ${getInvitationStatusStyle(status)}`}
                         >
                           {status}
                         </span>
@@ -774,9 +919,9 @@ export default function InstructorManagement() {
                                 className="animate-spin"
                               />
                             ) : (
-                              <Trash2 size={14} />
+                              <X size={14} />
                             )}
-                            Delete
+                            Cancel
                           </button>
                         )}
                       </div>
@@ -822,6 +967,37 @@ export default function InstructorManagement() {
             </button>
           </div>
 
+          {!selectedInstructor.is_activated && (
+            <div className="mt-5 flex flex-col justify-between gap-3 rounded-xl border border-amber-100 bg-amber-50 p-4 sm:flex-row sm:items-center">
+              <div>
+                <p className="font-semibold text-amber-800">
+                  This instructor account is inactive.
+                </p>
+                <p className="mt-1 text-sm text-amber-700">
+                  Restore the existing account to reactivate instructor portal access.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  void handleRestoreInstructor(selectedInstructor)
+                }
+                disabled={restoringId === selectedInstructor.id}
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-3 text-sm font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {restoringId === selectedInstructor.id ? (
+                  <RefreshCw size={16} className="animate-spin" />
+                ) : (
+                  <RotateCcw size={16} />
+                )}
+                {restoringId === selectedInstructor.id
+                  ? 'Restoring...'
+                  : 'Restore Account'}
+              </button>
+            </div>
+          )}
+
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl bg-[#F4F6F9] p-4">
               <p className="text-xs text-slate-400">Full Name</p>
@@ -845,6 +1021,19 @@ export default function InstructorManagement() {
             </div>
 
             <div className="rounded-xl bg-[#F4F6F9] p-4">
+              <p className="text-xs text-slate-400">Account Status</p>
+              <p
+                className={`mt-1 font-semibold ${
+                  selectedInstructor.is_activated
+                    ? 'text-teal-700'
+                    : 'text-amber-700'
+                }`}
+              >
+                {selectedInstructor.is_activated ? 'Active' : 'Inactive'}
+              </p>
+            </div>
+
+            <div className="rounded-xl bg-[#F4F6F9] p-4 sm:col-span-2">
               <p className="text-xs text-slate-400">Assigned Courses</p>
               <p className="mt-1 font-semibold text-[#1B365D]">
                 {getInstructorAssignments(selectedInstructor.id).length}
@@ -897,49 +1086,51 @@ export default function InstructorManagement() {
             </div>
           </div>
 
-          <div className="mt-6 border-t border-slate-100 pt-6">
-            <h4 className="font-bold text-[#1B365D]">Assign a Course</h4>
-            <p className="mt-1 text-sm text-slate-500">
-              Select an active course to assign to this instructor.
-            </p>
-
-            <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-              <select
-                value={selectedCourseId}
-                onChange={(event) =>
-                  setSelectedCourseId(event.target.value)
-                }
-                className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-[#008080]"
-              >
-                <option value="">Select an active course</option>
-                {availableCourses.map((course) => (
-                  <option key={course.id} value={course.id}>
-                    {course.title}
-                  </option>
-                ))}
-              </select>
-
-              <button
-                type="button"
-                onClick={() => void handleAssignCourse()}
-                disabled={!selectedCourseId || saving}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#008080] px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {saving ? (
-                  <RefreshCw size={17} className="animate-spin" />
-                ) : (
-                  <Plus size={17} />
-                )}
-                Assign Course
-              </button>
-            </div>
-
-            {availableCourses.length === 0 && (
-              <p className="mt-3 text-xs text-slate-500">
-                There are no additional active courses available to assign.
+          {selectedInstructor.is_activated && (
+            <div className="mt-6 border-t border-slate-100 pt-6">
+              <h4 className="font-bold text-[#1B365D]">Assign a Course</h4>
+              <p className="mt-1 text-sm text-slate-500">
+                Select an active course to assign to this instructor.
               </p>
-            )}
-          </div>
+
+              <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+                <select
+                  value={selectedCourseId}
+                  onChange={(event) =>
+                    setSelectedCourseId(event.target.value)
+                  }
+                  className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-[#008080]"
+                >
+                  <option value="">Select an active course</option>
+                  {availableCourses.map((course) => (
+                    <option key={course.id} value={course.id}>
+                      {course.title}
+                    </option>
+                  ))}
+                </select>
+
+                <button
+                  type="button"
+                  onClick={() => void handleAssignCourse()}
+                  disabled={!selectedCourseId || saving}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#008080] px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {saving ? (
+                    <RefreshCw size={17} className="animate-spin" />
+                  ) : (
+                    <Plus size={17} />
+                  )}
+                  Assign Course
+                </button>
+              </div>
+
+              {availableCourses.length === 0 && (
+                <p className="mt-3 text-xs text-slate-500">
+                  There are no additional active courses available to assign.
+                </p>
+              )}
+            </div>
+          )}
 
           <div className="mt-7 border-t border-red-100 pt-6">
             <h4 className="font-bold text-red-700">Danger Zone</h4>
