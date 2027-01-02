@@ -23,7 +23,7 @@ interface SectionProps {
   children: ReactNode
 }
 
-const AGREEMENT_VERSION = 'EKE-INSTRUCTOR-2026-12-29-V1'
+const AGREEMENT_VERSION = 'EKE-INSTRUCTOR-2027-01-02-V2'
 
 function Section({ number, title, children }: SectionProps) {
   return (
@@ -187,18 +187,17 @@ export default function InstructorAgreementPage({
               {effectiveEngagementType === 'paid' ? (
                 <>
                   <p className="font-semibold text-teal-800">Option A — Paid Instructor</p>
-                  <p>5.1 EKE will pay the instructor ₦100,000 (one hundred thousand naira only) for each student taught.</p>
-                  <p>5.2 EKE will pay by bank transfer within 7 days after the end of each month.</p>
-                  <p>5.3 EKE will only pay for students taught and for work EKE approved in writing before the work started.</p>
-                  <p>5.4 The instructor is responsible for personal tax on payments received, unless the law requires EKE to deduct tax.</p>
-                  <p>Option B, volunteer instructor, does not apply to this instructor.</p>
+                  <p>5.1 EKE will pay the instructor for the approved teaching services at the amount agreed between EKE and the instructor in writing. No fixed fee or rate is promised by this agreement.</p>
+                  <p>5.2 EKE administration will record and may update the agreed payment rate in the instructor management system. Where payment is calculated per active student, the applicable rate and the active enrolment count for the payment period will determine the amount due.</p>
+                  <p>5.3 The agreed amount, payment basis, and payment schedule must be confirmed in writing by EKE. The instructor is eligible for payment only for approved work performed during the relevant period.</p>
+                  <p>5.4 Unless otherwise agreed in writing, EKE will pay approved amounts by bank transfer after the relevant payment period has been reviewed and approved by EKE administration.</p>
+                  <p>5.5 The instructor is responsible for personal tax on payments received, unless the law requires EKE to deduct tax.</p>
                 </>
               ) : effectiveEngagementType === 'volunteer' ? (
                 <>
                   <p className="font-semibold text-teal-800">Option B — Volunteer Instructor</p>
                   <p>5.1 The instructor serves as a volunteer and will receive no salary or teaching fee.</p>
                   <p>5.2 EKE will repay agreed transport and material costs when the instructor provides receipts and EKE approved the cost before it was spent.</p>
-                  <p>Option A, paid instructor, does not apply to this instructor.</p>
                 </>
               ) : (
                 <p>Your engagement type has not been assigned. Contact EKE administration before accepting this agreement.</p>

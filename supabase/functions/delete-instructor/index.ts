@@ -212,7 +212,7 @@ Deno.serve(async (req) => {
     const { data: instructor, error: instructorError } =
       await adminClient
         .from("profiles")
-        .select("id, full_name, role, is_activated")
+        .select("id, full_name, email, phone, role, is_activated")
         .eq("id", instructorId)
         .maybeSingle();
 

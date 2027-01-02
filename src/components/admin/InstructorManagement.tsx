@@ -105,6 +105,22 @@ const today = () => {
     .slice(0, 10)
 }
 
+const getErrorMessage = (error: unknown, fallback: string) => {
+  if (error instanceof Error && error.message) return error.message
+
+  if (typeof error === 'object' && error !== null && 'message' in error) {
+    const message = (error as { message?: unknown }).message
+    if (typeof message === 'string' && message.trim()) return message
+  }
+
+  return fallback
+}
+
+const PROTECTED_INSTRUCTOR_IDS = new Set([
+  '25e10190-c3eb-437a-8036-14c39b31f327',
+  'aeef2e24-1399-44b9-be71-b97fb445607d',
+])
+
 export default function InstructorManagement() {
   const [instructors, setInstructors] = useState<Instructor[]>([])
   const [assignments, setAssignments] = useState<CourseAssignment[]>([])
@@ -238,9 +254,10 @@ export default function InstructorManagement() {
       setEnrollments((enrollmentResult.data ?? []) as Enrollment[])
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to load instructor information.'
+        `Unable to load instructor information: ${getErrorMessage(
+          err,
+          'Unknown Supabase error. Check the browser console.'
+        )}`
       )
     } finally {
       setLoading(false)
@@ -509,7 +526,24 @@ export default function InstructorManagement() {
   }
 
 
+
 const handleDeleteInstructor = async (instructor: Instructor) => {
+  if (PROTECTED_INSTRUCTOR_IDS.has(instructor.id)) {
+    setError('This instructor account is protected and cannot be deleted.')
+    return
+  }
+
+  const confirmed = window.confirm(
+    `PERMANENTLY DELETE INSTRUCTOR ACCOUNT?\n\n` +
+    `Name: ${instructor.full_name}\n` +
+    `Account ID: ${instructor.id}\n\n` +
+    `This permanently deletes the instructor's Auth account and profile. ` +
+    `This action cannot be undone.\n\n` +
+    `Only proceed if this is the correct account.`
+  )
+
+  if (!confirmed) return
+
   setDeletingInstructorId(instructor.id)
   setError('')
   setSuccess('')
@@ -519,7 +553,7 @@ const handleDeleteInstructor = async (instructor: Instructor) => {
       await supabase.functions.invoke('delete-instructor', {
         body: {
           instructor_id: instructor.id,
-          dry_run: true,
+          confirm_delete: true,
         },
       })
 
@@ -527,30 +561,34 @@ const handleDeleteInstructor = async (instructor: Instructor) => {
       throw new Error(
         data?.error ??
           functionError.message ??
-          'Unable to verify this instructor.'
+          'Unable to delete this instructor.'
       )
     }
 
-    if (!data?.success || data?.deleted !== false) {
+    if (!data?.success || data?.instructor_id !== instructor.id) {
       throw new Error(
-        data?.error ?? 'The dry-run verification was unsuccessful.'
+        data?.error ?? 'The instructor could not be deleted.'
       )
     }
 
+    setSelectedInstructor(null)
+    setSelectedCourseId('')
     setSuccess(
-      `DRY RUN PASSED: ${data.instructor_name} (${data.email}). ` +
-      `Assignments: ${data.assignment_count}. No records were deleted.`
+      `${data.instructor_name} (${data.email}) was permanently deleted.`
     )
+
+    await refreshData()
   } catch (err) {
     setError(
       err instanceof Error
         ? err.message
-        : 'Unable to verify this instructor.'
+        : 'Unable to delete this instructor.'
     )
   } finally {
     setDeletingInstructorId('')
   }
 }
+
 
 
   const handleAssignCourse = async () => {
@@ -652,7 +690,7 @@ const handleDeleteInstructor = async (instructor: Instructor) => {
     const rate = Number(rawRate)
 
     if (!Number.isFinite(rate) || rate <= 0) {
-      setError('Enter a valid per-student rate greater than zero.')
+      setError('Enter the agreed per-student rate as an amount greater than zero.')
       return
     }
 
@@ -689,7 +727,7 @@ const handleDeleteInstructor = async (instructor: Instructor) => {
         [assignment.id]: rate.toString(),
       }))
 
-      setSuccess('Per-student instructor rate saved.')
+      setSuccess('Agreed instructor payment rate saved.')
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Unable to save the rate.'
@@ -1485,7 +1523,7 @@ const handleDeleteInstructor = async (instructor: Instructor) => {
                                 htmlFor={`rate-${assignment.id}`}
                                 className="mb-2 block text-xs font-semibold text-slate-600"
                               >
-                                Rate per active student (NGN)
+                                Agreed rate per active student (NGN)
                               </label>
                               <input
                                 id={`rate-${assignment.id}`}
@@ -1502,7 +1540,7 @@ const handleDeleteInstructor = async (instructor: Instructor) => {
                                     [assignment.id]: event.target.value,
                                   }))
                                 }
-                                placeholder="Enter amount in NGN"
+                                placeholder="Enter the agreed amount in NGN"
                                 className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-[#008080]"
                               />
                             </div>
@@ -1527,7 +1565,7 @@ const handleDeleteInstructor = async (instructor: Instructor) => {
                               Generate Payment Period
                             </p>
                             <p className="mt-1 text-xs text-slate-500">
-                              Uses the active enrollment count when the payment is generated.
+                              EKE pays the amount agreed with the instructor. Admin can update the agreed rate here; payment uses the active enrollment count for this period.
                             </p>
 
                             <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -1933,7 +1971,10 @@ const handleDeleteInstructor = async (instructor: Instructor) => {
             <button
               type="button"
               onClick={() => void handleDeleteInstructor(selectedInstructor)}
-              disabled={deletingInstructorId === selectedInstructor.id}
+              disabled={
+                deletingInstructorId === selectedInstructor.id ||
+                PROTECTED_INSTRUCTOR_IDS.has(selectedInstructor.id)
+              }
               className="mt-4 inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {deletingInstructorId === selectedInstructor.id ? (
