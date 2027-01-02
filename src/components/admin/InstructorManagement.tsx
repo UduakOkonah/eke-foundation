@@ -508,50 +508,50 @@ export default function InstructorManagement() {
     }
   }
 
-  const handleDeleteInstructor = async (instructor: Instructor) => {
-    const confirmed = window.confirm(
-      `Permanently delete the instructor account for ${instructor.full_name}?\n\nTheir account and course access will be removed. This action cannot be undone.`
-    )
 
-    if (!confirmed) return
+const handleDeleteInstructor = async (instructor: Instructor) => {
+  setDeletingInstructorId(instructor.id)
+  setError('')
+  setSuccess('')
 
-    setDeletingInstructorId(instructor.id)
-    setError('')
-    setSuccess('')
+  try {
+    const { data, error: functionError } =
+      await supabase.functions.invoke('delete-instructor', {
+        body: {
+          instructor_id: instructor.id,
+          dry_run: true,
+        },
+      })
 
-    try {
-      const { data, error: functionError } =
-        await supabase.functions.invoke('delete-instructor', {
-          body: { instructor_id: instructor.id },
-        })
-
-      if (functionError) {
-        throw new Error(
-          data?.error ??
-            functionError.message ??
-            'Unable to delete this instructor.'
-        )
-      }
-
-      if (!data?.success) {
-        throw new Error(data?.error ?? 'The instructor could not be deleted.')
-      }
-
-      setSelectedInstructor(null)
-      setSelectedCourseId('')
-      setSuccess(`${instructor.full_name}'s instructor account was deleted.`)
-
-      await refreshData()
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to delete this instructor.'
+    if (functionError) {
+      throw new Error(
+        data?.error ??
+          functionError.message ??
+          'Unable to verify this instructor.'
       )
-    } finally {
-      setDeletingInstructorId('')
     }
+
+    if (!data?.success || data?.deleted !== false) {
+      throw new Error(
+        data?.error ?? 'The dry-run verification was unsuccessful.'
+      )
+    }
+
+    setSuccess(
+      `DRY RUN PASSED: ${data.instructor_name} (${data.email}). ` +
+      `Assignments: ${data.assignment_count}. No records were deleted.`
+    )
+  } catch (err) {
+    setError(
+      err instanceof Error
+        ? err.message
+        : 'Unable to verify this instructor.'
+    )
+  } finally {
+    setDeletingInstructorId('')
   }
+}
+
 
   const handleAssignCourse = async () => {
     if (!selectedInstructor || !selectedCourseId) {
