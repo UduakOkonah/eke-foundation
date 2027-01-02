@@ -16,6 +16,9 @@ import {
   UserPlus,
   CheckCircle2,
   RotateCcw,
+  Wallet,
+  Save,
+  History,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 
@@ -31,12 +34,15 @@ type CourseAssignment = {
   id: string
   instructor_id: string
   course_id: string
+  rate_per_student: number | null
+  rate_currency: string
 }
 
 type Course = {
   id: string
   title: string
   status: string
+  category: string
 }
 
 type Invitation = {
@@ -50,11 +56,63 @@ type Invitation = {
   invited_user_id: string | null
 }
 
+type PaymentPeriod = {
+  id: string
+  assignment_id: string
+  instructor_id: string
+  course_id: string
+  period_start: string
+  period_end: string
+  active_student_count: number
+  rate_per_student: number
+  rate_currency: string
+  amount_due: number
+  status: 'pending' | 'partially_paid' | 'paid'
+  notes: string | null
+  created_at: string
+}
+
+type PaymentTransaction = {
+  id: string
+  payment_period_id: string
+  amount: number
+  payment_date: string
+  payment_reference: string | null
+  notes: string | null
+  created_at: string
+}
+
+type Enrollment = {
+  course_id: string
+  status: string
+}
+
+const isSkillsTraining = (category: string | null | undefined) =>
+  (category ?? '').trim().toLowerCase() === 'skills training'
+
+const formatMoney = (amount: number, currency = 'NGN') =>
+  new Intl.NumberFormat('en-NG', {
+    style: 'currency',
+    currency,
+    maximumFractionDigits: 2,
+  }).format(amount)
+
+const today = () => {
+  const date = new Date()
+  const offset = date.getTimezoneOffset()
+  return new Date(date.getTime() - offset * 60_000)
+    .toISOString()
+    .slice(0, 10)
+}
+
 export default function InstructorManagement() {
   const [instructors, setInstructors] = useState<Instructor[]>([])
   const [assignments, setAssignments] = useState<CourseAssignment[]>([])
   const [courses, setCourses] = useState<Course[]>([])
   const [invitations, setInvitations] = useState<Invitation[]>([])
+  const [paymentPeriods, setPaymentPeriods] = useState<PaymentPeriod[]>([])
+  const [transactions, setTransactions] = useState<PaymentTransaction[]>([])
+  const [enrollments, setEnrollments] = useState<Enrollment[]>([])
 
   const [search, setSearch] = useState('')
   const [selectedInstructor, setSelectedInstructor] =
@@ -64,6 +122,8 @@ export default function InstructorManagement() {
   const [inviteName, setInviteName] = useState('')
   const [inviteEmail, setInviteEmail] = useState('')
   const [invitePhone, setInvitePhone] = useState('')
+  const [selectedInviteCourseIds, setSelectedInviteCourseIds] =
+    useState<string[]>([])
 
   const [selectedCourseId, setSelectedCourseId] = useState('')
   const [loading, setLoading] = useState(true)
@@ -73,6 +133,19 @@ export default function InstructorManagement() {
   const [cancellingId, setCancellingId] = useState('')
   const [restoringId, setRestoringId] = useState('')
   const [deletingInstructorId, setDeletingInstructorId] = useState('')
+  const [savingRateId, setSavingRateId] = useState('')
+  const [generatingPaymentId, setGeneratingPaymentId] = useState('')
+  const [recordingPaymentId, setRecordingPaymentId] = useState('')
+  const [openPaymentId, setOpenPaymentId] = useState('')
+
+  const [rateInputs, setRateInputs] = useState<Record<string, string>>({})
+  const [periodStarts, setPeriodStarts] = useState<Record<string, string>>({})
+  const [periodEnds, setPeriodEnds] = useState<Record<string, string>>({})
+
+  const [paymentAmount, setPaymentAmount] = useState('')
+  const [paymentDate, setPaymentDate] = useState(today())
+  const [paymentReference, setPaymentReference] = useState('')
+  const [paymentNotes, setPaymentNotes] = useState('')
 
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -87,6 +160,8 @@ export default function InstructorManagement() {
         assignmentResult,
         courseResult,
         invitationResult,
+        periodResult,
+        enrollmentResult,
       ] = await Promise.all([
         supabase
           .from('profiles')
@@ -96,11 +171,13 @@ export default function InstructorManagement() {
 
         supabase
           .from('course_instructors')
-          .select('id, instructor_id, course_id'),
+          .select(
+            'id, instructor_id, course_id, rate_per_student, rate_currency'
+          ),
 
         supabase
           .from('courses')
-          .select('id, title, status')
+          .select('id, title, status, category')
           .order('title', { ascending: true }),
 
         supabase
@@ -109,20 +186,56 @@ export default function InstructorManagement() {
             'id, email, full_name, phone, status, invited_at, expires_at, invited_user_id'
           )
           .order('invited_at', { ascending: false }),
+
+        supabase
+          .from('instructor_payment_periods')
+          .select('*')
+          .order('created_at', { ascending: false }),
+
+        supabase
+          .from('course_enrollments')
+          .select('course_id, status'),
       ])
 
       const loadError =
         instructorResult.error ??
         assignmentResult.error ??
         courseResult.error ??
-        invitationResult.error
+        invitationResult.error ??
+        periodResult.error ??
+        enrollmentResult.error
 
       if (loadError) throw loadError
+
+      const loadedPeriods = (periodResult.data ?? []) as PaymentPeriod[]
+
+      let loadedTransactions: PaymentTransaction[] = []
+
+      if (loadedPeriods.length > 0) {
+        const transactionResult = await supabase
+          .from('instructor_payment_transactions')
+          .select(
+            'id, payment_period_id, amount, payment_date, payment_reference, notes, created_at'
+          )
+          .in(
+            'payment_period_id',
+            loadedPeriods.map((period) => period.id)
+          )
+          .order('payment_date', { ascending: false })
+
+        if (transactionResult.error) throw transactionResult.error
+
+        loadedTransactions = (transactionResult.data ??
+          []) as PaymentTransaction[]
+      }
 
       setInstructors((instructorResult.data ?? []) as Instructor[])
       setAssignments((assignmentResult.data ?? []) as CourseAssignment[])
       setCourses((courseResult.data ?? []) as Course[])
       setInvitations((invitationResult.data ?? []) as Invitation[])
+      setPaymentPeriods(loadedPeriods)
+      setTransactions(loadedTransactions)
+      setEnrollments((enrollmentResult.data ?? []) as Enrollment[])
     } catch (err) {
       setError(
         err instanceof Error
@@ -138,9 +251,7 @@ export default function InstructorManagement() {
     let cancelled = false
 
     const task = Promise.resolve().then(() => {
-      if (!cancelled) {
-        void refreshData()
-      }
+      if (!cancelled) void refreshData()
     })
 
     return () => {
@@ -152,24 +263,22 @@ export default function InstructorManagement() {
   const filteredInstructors = useMemo(() => {
     const term = search.trim().toLowerCase()
 
-    return instructors.filter((instructor) => {
-      return (
+    return instructors.filter(
+      (instructor) =>
         instructor.full_name.toLowerCase().includes(term) ||
         (instructor.phone ?? '').toLowerCase().includes(term)
-      )
-    })
+    )
   }, [instructors, search])
 
   const filteredInvitations = useMemo(() => {
     const term = search.trim().toLowerCase()
 
-    return invitations.filter((invitation) => {
-      return (
+    return invitations.filter(
+      (invitation) =>
         invitation.full_name.toLowerCase().includes(term) ||
         invitation.email.toLowerCase().includes(term) ||
         (invitation.phone ?? '').toLowerCase().includes(term)
-      )
-    })
+    )
   }, [invitations, search])
 
   const activeInstructors = instructors.filter(
@@ -184,17 +293,26 @@ export default function InstructorManagement() {
     (invitation) => invitation.status === 'Pending'
   )
 
-  const getInstructorAssignments = (instructorId: string) => {
-    return assignments.filter(
+  const getInstructorAssignments = (instructorId: string) =>
+    assignments.filter(
       (assignment) => assignment.instructor_id === instructorId
     )
-  }
 
-  const getCourseTitle = (courseId: string) => {
-    return (
-      courses.find((course) => course.id === courseId)?.title ??
-      'Course unavailable'
+  const getCourse = (courseId: string) =>
+    courses.find((course) => course.id === courseId)
+
+  const getCourseTitle = (courseId: string) =>
+    getCourse(courseId)?.title ?? 'Course unavailable'
+
+  const getAssignmentCategory = (assignment: CourseAssignment) =>
+    getCourse(assignment.course_id)?.category ?? ''
+
+  const getInstructorEngagement = (instructorId: string) => {
+    const hasSkillsAssignment = getInstructorAssignments(instructorId).some(
+      (assignment) => isSkillsTraining(getAssignmentCategory(assignment))
     )
+
+    return hasSkillsAssignment ? 'Paid' : 'Volunteer'
   }
 
   const availableCourses = courses.filter(
@@ -206,6 +324,32 @@ export default function InstructorManagement() {
           assignment.course_id === course.id
       )
   )
+
+  const getActiveStudentCount = (courseId: string) =>
+    enrollments.filter(
+      (enrollment) =>
+        enrollment.course_id === courseId &&
+        enrollment.status === 'active'
+    ).length
+
+  const getAssignmentPeriods = (assignmentId: string) =>
+    paymentPeriods.filter(
+      (period) => period.assignment_id === assignmentId
+    )
+
+  const getPeriodTransactions = (periodId: string) =>
+    transactions.filter(
+      (transaction) => transaction.payment_period_id === periodId
+    )
+
+  const getTotalPaid = (periodId: string) =>
+    getPeriodTransactions(periodId).reduce(
+      (total, transaction) => total + Number(transaction.amount),
+      0
+    )
+
+  const getOutstanding = (period: PaymentPeriod) =>
+    Math.max(0, Number(period.amount_due) - getTotalPaid(period.id))
 
   const handleInviteInstructor = async (
     event: FormEvent<HTMLFormElement>
@@ -237,6 +381,7 @@ export default function InstructorManagement() {
             full_name: fullName,
             email,
             phone,
+            course_ids: selectedInviteCourseIds,
           },
         })
 
@@ -254,6 +399,7 @@ export default function InstructorManagement() {
       setInviteName('')
       setInviteEmail('')
       setInvitePhone('')
+      setSelectedInviteCourseIds([])
       setShowInviteForm(false)
 
       await refreshData()
@@ -323,9 +469,7 @@ export default function InstructorManagement() {
     try {
       const { data, error: functionError } =
         await supabase.functions.invoke('restore-instructor', {
-          body: {
-            instructor_id: instructor.id,
-          },
+          body: { instructor_id: instructor.id },
         })
 
       if (functionError) {
@@ -378,9 +522,7 @@ export default function InstructorManagement() {
     try {
       const { data, error: functionError } =
         await supabase.functions.invoke('delete-instructor', {
-          body: {
-            instructor_id: instructor.id,
-          },
+          body: { instructor_id: instructor.id },
         })
 
       if (functionError) {
@@ -444,16 +586,14 @@ export default function InstructorManagement() {
           instructor_id: selectedInstructor.id,
           course_id: selectedCourseId,
         })
-        .select('id, instructor_id, course_id')
+        .select(
+          'id, instructor_id, course_id, rate_per_student, rate_currency'
+        )
         .single()
 
       if (insertError) throw insertError
 
-      setAssignments((current) => [
-        ...current,
-        data as CourseAssignment,
-      ])
-
+      setAssignments((current) => [...current, data as CourseAssignment])
       setSelectedCourseId('')
       setSuccess('Course assigned successfully.')
     } catch (err) {
@@ -471,7 +611,7 @@ export default function InstructorManagement() {
     assignment: CourseAssignment
   ) => {
     const confirmed = window.confirm(
-      `Remove ${getCourseTitle(assignment.course_id)} from this instructor?`
+      `Remove ${getCourseTitle(assignment.course_id)} from this instructor?\n\nAny payment history linked to this assignment will also be deleted according to the database relationship.`
     )
 
     if (!confirmed) return
@@ -492,6 +632,7 @@ export default function InstructorManagement() {
         current.filter((item) => item.id !== assignment.id)
       )
 
+      await refreshData()
       setSuccess('Course assignment removed.')
     } catch (err) {
       setError(
@@ -504,13 +645,180 @@ export default function InstructorManagement() {
     }
   }
 
-  const formatDate = (value: string) => {
-    return new Date(value).toLocaleDateString('en-NG', {
+  const handleSaveRate = async (assignment: CourseAssignment) => {
+    const rawRate = rateInputs[assignment.id] ??
+      (assignment.rate_per_student?.toString() ?? '')
+
+    const rate = Number(rawRate)
+
+    if (!Number.isFinite(rate) || rate <= 0) {
+      setError('Enter a valid per-student rate greater than zero.')
+      return
+    }
+
+    if (!isSkillsTraining(getAssignmentCategory(assignment))) {
+      setError('Payment rates are only available for Skills Training.')
+      return
+    }
+
+    setSavingRateId(assignment.id)
+    setError('')
+    setSuccess('')
+
+    try {
+      const { error: updateError } = await supabase
+        .from('course_instructors')
+        .update({
+          rate_per_student: rate,
+          rate_currency: 'NGN',
+        })
+        .eq('id', assignment.id)
+
+      if (updateError) throw updateError
+
+      setAssignments((current) =>
+        current.map((item) =>
+          item.id === assignment.id
+            ? { ...item, rate_per_student: rate, rate_currency: 'NGN' }
+            : item
+        )
+      )
+
+      setRateInputs((current) => ({
+        ...current,
+        [assignment.id]: rate.toString(),
+      }))
+
+      setSuccess('Per-student instructor rate saved.')
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Unable to save the rate.'
+      )
+    } finally {
+      setSavingRateId('')
+    }
+  }
+
+  const handleGeneratePayment = async (assignment: CourseAssignment) => {
+    const periodStart = periodStarts[assignment.id] ?? ''
+    const periodEnd = periodEnds[assignment.id] ?? ''
+
+    if (!periodStart || !periodEnd) {
+      setError('Select both the payment period start and end dates.')
+      return
+    }
+
+    if (periodStart > periodEnd) {
+      setError('The payment period end date must be after its start date.')
+      return
+    }
+
+    if (
+      !assignment.rate_per_student ||
+      Number(assignment.rate_per_student) <= 0
+    ) {
+      setError('Set a valid per-student rate before generating payment.')
+      return
+    }
+
+    setGeneratingPaymentId(assignment.id)
+    setError('')
+    setSuccess('')
+
+    try {
+      const { data, error: rpcError } = await supabase.rpc(
+        'generate_instructor_payment',
+        {
+          p_assignment_id: assignment.id,
+          p_period_start: periodStart,
+          p_period_end: periodEnd,
+        }
+      )
+
+      if (rpcError) throw rpcError
+
+      setSuccess(
+        `Payment period generated for ${getCourseTitle(assignment.course_id)}.`
+      )
+
+      await refreshData()
+
+      if (typeof data === 'string') setOpenPaymentId(data)
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to generate the instructor payment.'
+      )
+    } finally {
+      setGeneratingPaymentId('')
+    }
+  }
+
+  const handleRecordPayment = async (period: PaymentPeriod) => {
+    const amount = Number(paymentAmount)
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setError('Enter a valid payment amount greater than zero.')
+      return
+    }
+
+    const outstanding = getOutstanding(period)
+
+    if (amount > outstanding) {
+      setError(
+        `This payment exceeds the outstanding balance of ${formatMoney(outstanding, period.rate_currency)}.`
+      )
+      return
+    }
+
+    if (!paymentDate) {
+      setError('Select the date the payment was made.')
+      return
+    }
+
+    setRecordingPaymentId(period.id)
+    setError('')
+    setSuccess('')
+
+    try {
+      const { error: insertError } = await supabase
+        .from('instructor_payment_transactions')
+        .insert({
+          payment_period_id: period.id,
+          amount,
+          payment_date: paymentDate,
+          payment_reference: paymentReference.trim() || null,
+          notes: paymentNotes.trim() || null,
+        })
+
+      if (insertError) throw insertError
+
+      setPaymentAmount('')
+      setPaymentReference('')
+      setPaymentNotes('')
+      setPaymentDate(today())
+      setOpenPaymentId('')
+
+      await refreshData()
+      setSuccess('Payment transaction recorded successfully.')
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to record this payment.'
+      )
+    } finally {
+      setRecordingPaymentId('')
+    }
+  }
+
+  const formatDate = (value: string) =>
+    new Date(value).toLocaleDateString('en-NG', {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
     })
-  }
 
   const getInvitationStatusStyle = (status: string) => {
     switch (status) {
@@ -519,6 +827,17 @@ export default function InstructorManagement() {
       case 'Cancelled':
         return 'bg-red-50 text-red-700'
       case 'Pending':
+        return 'bg-amber-50 text-amber-700'
+      default:
+        return 'bg-slate-100 text-slate-600'
+    }
+  }
+
+  const getPaymentStatusStyle = (status: string) => {
+    switch (status) {
+      case 'paid':
+        return 'bg-teal-50 text-teal-700'
+      case 'partially_paid':
         return 'bg-amber-50 text-amber-700'
       default:
         return 'bg-slate-100 text-slate-600'
@@ -539,7 +858,7 @@ export default function InstructorManagement() {
                 Instructor Management
               </h2>
               <p className="mt-1 text-sm text-slate-500">
-                Invite, restore and manage instructor accounts and course assignments.
+                Manage instructor accounts, course assignments and payments.
               </p>
             </div>
           </div>
@@ -646,6 +965,57 @@ export default function InstructorManagement() {
                   placeholder="Enter phone number"
                   className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-[#008080]"
                 />
+              </div>
+
+              <div className="sm:col-span-2">
+                <div className="mb-3">
+                  <label className="block text-sm font-semibold text-slate-700">
+                    Assign Courses
+                  </label>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Select one or more active courses for this instructor. You can also
+                    invite without assigning courses.
+                  </p>
+                </div>
+
+                <div className="grid gap-2 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-2">
+                  {courses
+                    .filter((course) => course.status === 'active')
+                    .map((course) => (
+                      <label
+                        key={course.id}
+                        className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-100 p-3 transition hover:border-teal-200 hover:bg-teal-50/50"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedInviteCourseIds.includes(course.id)}
+                          onChange={(event) => {
+                            setSelectedInviteCourseIds((current) =>
+                              event.target.checked
+                                ? [...current, course.id]
+                                : current.filter((id) => id !== course.id)
+                            )
+                          }}
+                          disabled={inviteSaving}
+                          className="h-4 w-4 rounded border-slate-300 text-[#008080] focus:ring-[#008080]"
+                        />
+
+                        <span className="text-sm font-medium text-slate-700">
+                          {course.title}
+                        </span>
+                      </label>
+                    ))}
+
+                  {courses.filter((course) => course.status === 'active').length === 0 && (
+                    <p className="text-sm text-slate-500">
+                      No active courses are currently available.
+                    </p>
+                  )}
+                </div>
+
+                <p className="mt-2 text-xs font-medium text-[#008080]">
+                  {selectedInviteCourseIds.length} course(s) selected
+                </p>
               </div>
             </div>
 
@@ -868,66 +1238,60 @@ export default function InstructorManagement() {
               </p>
 
               <div className="mt-4 space-y-3">
-                {filteredInvitations.map((invitation) => {
-                  const status = invitation.status
+                {filteredInvitations.map((invitation) => (
+                  <div
+                    key={invitation.id}
+                    className="flex flex-col justify-between gap-4 rounded-xl border border-slate-100 bg-[#F4F6F9] p-4 sm:flex-row sm:items-center"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-[#1B365D]">
+                        {invitation.full_name}
+                      </p>
 
-                  return (
-                    <div
-                      key={invitation.id}
-                      className="flex flex-col justify-between gap-4 rounded-xl border border-slate-100 bg-[#F4F6F9] p-4 sm:flex-row sm:items-center"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-semibold text-[#1B365D]">
-                          {invitation.full_name}
-                        </p>
+                      <p className="mt-1 flex items-center gap-2 break-all text-sm text-slate-500">
+                        <Mail size={14} />
+                        {invitation.email}
+                      </p>
 
-                        <p className="mt-1 flex items-center gap-2 break-all text-sm text-slate-500">
-                          <Mail size={14} />
-                          {invitation.email}
-                        </p>
-
-                        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-400">
-                          <span className="inline-flex items-center gap-1">
-                            <Clock size={13} />
-                            Invited {formatDate(invitation.invited_at)}
-                          </span>
-                          <span>
-                            Expires {formatDate(invitation.expires_at)}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex shrink-0 items-center gap-3">
-                        <span
-                          className={`rounded-full px-3 py-1 text-xs font-semibold ${getInvitationStatusStyle(status)}`}
-                        >
-                          {status}
+                      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-400">
+                        <span className="inline-flex items-center gap-1">
+                          <Clock size={13} />
+                          Invited {formatDate(invitation.invited_at)}
                         </span>
-
-                        {status === 'Pending' && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void handleCancelInvitation(invitation)
-                            }
-                            disabled={cancellingId === invitation.id}
-                            className="inline-flex items-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
-                          >
-                            {cancellingId === invitation.id ? (
-                              <RefreshCw
-                                size={14}
-                                className="animate-spin"
-                              />
-                            ) : (
-                              <X size={14} />
-                            )}
-                            Cancel
-                          </button>
-                        )}
+                        <span>Expires {formatDate(invitation.expires_at)}</span>
                       </div>
                     </div>
-                  )
-                })}
+
+                    <div className="flex shrink-0 items-center gap-3">
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs font-semibold ${getInvitationStatusStyle(invitation.status)}`}
+                      >
+                        {invitation.status}
+                      </span>
+
+                      {invitation.status === 'Pending' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleCancelInvitation(invitation)
+                          }
+                          disabled={cancellingId === invitation.id}
+                          className="inline-flex items-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                        >
+                          {cancellingId === invitation.id ? (
+                            <RefreshCw
+                              size={14}
+                              className="animate-spin"
+                            />
+                          ) : (
+                            <X size={14} />
+                          )}
+                          Cancel
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
 
                 {filteredInvitations.length === 0 && (
                   <p className="rounded-xl bg-[#F4F6F9] p-5 text-center text-sm text-slate-500">
@@ -1033,7 +1397,14 @@ export default function InstructorManagement() {
               </p>
             </div>
 
-            <div className="rounded-xl bg-[#F4F6F9] p-4 sm:col-span-2">
+            <div className="rounded-xl bg-[#F4F6F9] p-4">
+              <p className="text-xs text-slate-400">Engagement Type</p>
+              <p className="mt-1 font-semibold text-[#1B365D]">
+                {getInstructorEngagement(selectedInstructor.id)}
+              </p>
+            </div>
+
+            <div className="rounded-xl bg-[#F4F6F9] p-4">
               <p className="text-xs text-slate-400">Assigned Courses</p>
               <p className="mt-1 font-semibold text-[#1B365D]">
                 {getInstructorAssignments(selectedInstructor.id).length}
@@ -1049,36 +1420,456 @@ export default function InstructorManagement() {
 
             <div className="mt-3 space-y-3">
               {getInstructorAssignments(selectedInstructor.id).map(
-                (assignment) => (
-                  <div
-                    key={assignment.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-[#F4F6F9] p-4"
-                  >
-                    <p className="font-semibold text-[#1B365D]">
-                      {getCourseTitle(assignment.course_id)}
-                    </p>
+                (assignment) => {
+                  const course = getCourse(assignment.course_id)
+                  const skillsCourse = isSkillsTraining(course?.category)
+                  const activeStudents = getActiveStudentCount(
+                    assignment.course_id
+                  )
+                  const periods = getAssignmentPeriods(assignment.id)
 
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void handleRemoveAssignment(assignment)
-                      }
-                      disabled={removingId === assignment.id}
-                      className="inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  return (
+                    <div
+                      key={assignment.id}
+                      className="rounded-xl border border-slate-100 bg-[#F4F6F9] p-4"
                     >
-                      {removingId === assignment.id ? (
-                        <RefreshCw size={15} className="animate-spin" />
-                      ) : (
-                        <Trash2 size={15} />
+                      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                        <div>
+                          <p className="font-semibold text-[#1B365D]">
+                            {course?.title ?? 'Course unavailable'}
+                          </p>
+                          <p className="mt-1 text-xs text-slate-500">
+                            {course?.category ?? 'Category unavailable'}
+                          </p>
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            <span
+                              className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                                skillsCourse
+                                  ? 'bg-teal-50 text-teal-700'
+                                  : 'bg-slate-200 text-slate-600'
+                              }`}
+                            >
+                              {skillsCourse ? 'Paid assignment' : 'Volunteer assignment'}
+                            </span>
+
+                            {skillsCourse && (
+                              <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600">
+                                {activeStudents} active students
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleRemoveAssignment(assignment)
+                          }
+                          disabled={removingId === assignment.id}
+                          className="inline-flex shrink-0 items-center gap-2 self-start rounded-lg px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {removingId === assignment.id ? (
+                            <RefreshCw size={15} className="animate-spin" />
+                          ) : (
+                            <Trash2 size={15} />
+                          )}
+                          Remove
+                        </button>
+                      </div>
+
+                      {skillsCourse && (
+                        <div className="mt-4 border-t border-slate-200 pt-4">
+                          <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+                            <div>
+                              <label
+                                htmlFor={`rate-${assignment.id}`}
+                                className="mb-2 block text-xs font-semibold text-slate-600"
+                              >
+                                Rate per active student (NGN)
+                              </label>
+                              <input
+                                id={`rate-${assignment.id}`}
+                                type="number"
+                                min="0.01"
+                                step="0.01"
+                                value={
+                                  rateInputs[assignment.id] ??
+                                  (assignment.rate_per_student?.toString() ?? '')
+                                }
+                                onChange={(event) =>
+                                  setRateInputs((current) => ({
+                                    ...current,
+                                    [assignment.id]: event.target.value,
+                                  }))
+                                }
+                                placeholder="Enter amount in NGN"
+                                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-[#008080]"
+                              />
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => void handleSaveRate(assignment)}
+                              disabled={savingRateId === assignment.id}
+                              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1B365D] px-4 py-3 text-sm font-semibold text-white hover:bg-[#122847] disabled:opacity-50"
+                            >
+                              {savingRateId === assignment.id ? (
+                                <RefreshCw size={16} className="animate-spin" />
+                              ) : (
+                                <Save size={16} />
+                              )}
+                              Save Rate
+                            </button>
+                          </div>
+
+                          <div className="mt-4 rounded-xl bg-white p-4">
+                            <p className="text-xs font-semibold text-slate-600">
+                              Generate Payment Period
+                            </p>
+                            <p className="mt-1 text-xs text-slate-500">
+                              Uses the active enrollment count when the payment is generated.
+                            </p>
+
+                            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                              <div>
+                                <label
+                                  htmlFor={`start-${assignment.id}`}
+                                  className="mb-1 block text-xs text-slate-500"
+                                >
+                                  Period Start
+                                </label>
+                                <input
+                                  id={`start-${assignment.id}`}
+                                  type="date"
+                                  value={periodStarts[assignment.id] ?? ''}
+                                  onChange={(event) =>
+                                    setPeriodStarts((current) => ({
+                                      ...current,
+                                      [assignment.id]: event.target.value,
+                                    }))
+                                  }
+                                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                                />
+                              </div>
+
+                              <div>
+                                <label
+                                  htmlFor={`end-${assignment.id}`}
+                                  className="mb-1 block text-xs text-slate-500"
+                                >
+                                  Period End
+                                </label>
+                                <input
+                                  id={`end-${assignment.id}`}
+                                  type="date"
+                                  value={periodEnds[assignment.id] ?? ''}
+                                  onChange={(event) =>
+                                    setPeriodEnds((current) => ({
+                                      ...current,
+                                      [assignment.id]: event.target.value,
+                                    }))
+                                  }
+                                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                                />
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleGeneratePayment(assignment)
+                              }
+                              disabled={
+                                generatingPaymentId === assignment.id ||
+                                !assignment.rate_per_student
+                              }
+                              className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#008080] px-4 py-3 text-sm font-semibold text-white hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              {generatingPaymentId === assignment.id ? (
+                                <RefreshCw size={16} className="animate-spin" />
+                              ) : (
+                                <Wallet size={16} />
+                              )}
+                              Generate Payment
+                            </button>
+                          </div>
+
+                          <div className="mt-4">
+                            <div className="mb-3 flex items-center gap-2">
+                              <History size={17} className="text-[#008080]" />
+                              <h5 className="text-sm font-bold text-[#1B365D]">
+                                Payment History
+                              </h5>
+                            </div>
+
+                            {periods.length === 0 ? (
+                              <p className="rounded-xl bg-white p-4 text-sm text-slate-500">
+                                No payment periods generated for this assignment yet.
+                              </p>
+                            ) : (
+                              <div className="space-y-3">
+                                {periods.map((period) => {
+                                  const paid = getTotalPaid(period.id)
+                                  const outstanding = getOutstanding(period)
+                                  const periodTransactions =
+                                    getPeriodTransactions(period.id)
+
+                                  return (
+                                    <div
+                                      key={period.id}
+                                      className="rounded-xl border border-slate-200 bg-white p-4"
+                                    >
+                                      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                                        <div>
+                                          <p className="font-semibold text-[#1B365D]">
+                                            {formatDate(period.period_start)} –{' '}
+                                            {formatDate(period.period_end)}
+                                          </p>
+                                          <p className="mt-1 text-xs text-slate-500">
+                                            {period.active_student_count} active students ×{' '}
+                                            {formatMoney(
+                                              Number(period.rate_per_student),
+                                              period.rate_currency
+                                            )}
+                                          </p>
+                                        </div>
+
+                                        <span
+                                          className={`self-start rounded-full px-3 py-1 text-xs font-semibold ${getPaymentStatusStyle(period.status)}`}
+                                        >
+                                          {period.status.replace('_', ' ')}
+                                        </span>
+                                      </div>
+
+                                      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                        <div className="rounded-lg bg-[#F4F6F9] p-3">
+                                          <p className="text-xs text-slate-500">
+                                            Amount Due
+                                          </p>
+                                          <p className="mt-1 font-bold text-[#1B365D]">
+                                            {formatMoney(
+                                              Number(period.amount_due),
+                                              period.rate_currency
+                                            )}
+                                          </p>
+                                        </div>
+
+                                        <div className="rounded-lg bg-teal-50 p-3">
+                                          <p className="text-xs text-teal-700">
+                                            Total Paid
+                                          </p>
+                                          <p className="mt-1 font-bold text-teal-800">
+                                            {formatMoney(
+                                              paid,
+                                              period.rate_currency
+                                            )}
+                                          </p>
+                                        </div>
+
+                                        <div className="rounded-lg bg-amber-50 p-3">
+                                          <p className="text-xs text-amber-700">
+                                            Outstanding
+                                          </p>
+                                          <p className="mt-1 font-bold text-amber-800">
+                                            {formatMoney(
+                                              outstanding,
+                                              period.rate_currency
+                                            )}
+                                          </p>
+                                        </div>
+                                      </div>
+
+                                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                                        <p className="text-xs text-slate-500">
+                                          {periodTransactions.length} payment transaction(s)
+                                        </p>
+
+                                        {outstanding > 0 && (
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setOpenPaymentId(
+                                                openPaymentId === period.id
+                                                  ? ''
+                                                  : period.id
+                                              )
+                                              setPaymentAmount('')
+                                              setPaymentReference('')
+                                              setPaymentNotes('')
+                                              setPaymentDate(today())
+                                            }}
+                                            className="inline-flex items-center gap-2 rounded-lg bg-[#008080] px-3 py-2 text-xs font-semibold text-white hover:bg-teal-700"
+                                          >
+                                            <Plus size={14} />
+                                            Record Payment
+                                          </button>
+                                        )}
+                                      </div>
+
+                                      {openPaymentId === period.id && (
+                                        <div className="mt-4 rounded-xl border border-teal-100 bg-teal-50/40 p-4">
+                                          <h6 className="font-semibold text-[#1B365D]">
+                                            Record Instructor Payment
+                                          </h6>
+
+                                          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                                            <div>
+                                              <label
+                                                htmlFor={`amount-${period.id}`}
+                                                className="mb-1 block text-xs font-semibold text-slate-600"
+                                              >
+                                                Amount ({period.rate_currency})
+                                              </label>
+                                              <input
+                                                id={`amount-${period.id}`}
+                                                type="number"
+                                                min="0.01"
+                                                max={outstanding}
+                                                step="0.01"
+                                                value={paymentAmount}
+                                                onChange={(event) =>
+                                                  setPaymentAmount(event.target.value)
+                                                }
+                                                placeholder="Enter amount"
+                                                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+                                              />
+                                            </div>
+
+                                            <div>
+                                              <label
+                                                htmlFor={`date-${period.id}`}
+                                                className="mb-1 block text-xs font-semibold text-slate-600"
+                                              >
+                                                Payment Date
+                                              </label>
+                                              <input
+                                                id={`date-${period.id}`}
+                                                type="date"
+                                                value={paymentDate}
+                                                onChange={(event) =>
+                                                  setPaymentDate(event.target.value)
+                                                }
+                                                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+                                              />
+                                            </div>
+
+                                            <div>
+                                              <label
+                                                htmlFor={`reference-${period.id}`}
+                                                className="mb-1 block text-xs font-semibold text-slate-600"
+                                              >
+                                                Payment Reference
+                                              </label>
+                                              <input
+                                                id={`reference-${period.id}`}
+                                                type="text"
+                                                maxLength={120}
+                                                value={paymentReference}
+                                                onChange={(event) =>
+                                                  setPaymentReference(event.target.value)
+                                                }
+                                                placeholder="Transfer reference (optional)"
+                                                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+                                              />
+                                            </div>
+
+                                            <div>
+                                              <label
+                                                htmlFor={`notes-${period.id}`}
+                                                className="mb-1 block text-xs font-semibold text-slate-600"
+                                              >
+                                                Notes
+                                              </label>
+                                              <input
+                                                id={`notes-${period.id}`}
+                                                type="text"
+                                                maxLength={500}
+                                                value={paymentNotes}
+                                                onChange={(event) =>
+                                                  setPaymentNotes(event.target.value)
+                                                }
+                                                placeholder="Optional notes"
+                                                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+                                              />
+                                            </div>
+                                          </div>
+
+                                          <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:justify-end">
+                                            <button
+                                              type="button"
+                                              onClick={() => setOpenPaymentId('')}
+                                              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600"
+                                            >
+                                              Cancel
+                                            </button>
+
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                void handleRecordPayment(period)
+                                              }
+                                              disabled={
+                                                recordingPaymentId === period.id
+                                              }
+                                              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#008080] px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+                                            >
+                                              {recordingPaymentId === period.id ? (
+                                                <RefreshCw
+                                                  size={15}
+                                                  className="animate-spin"
+                                                />
+                                              ) : (
+                                                <CheckCircle2 size={15} />
+                                              )}
+                                              Save Payment
+                                            </button>
+                                          </div>
+                                        </div>
+                                      )}
+
+                                      {periodTransactions.length > 0 && (
+                                        <div className="mt-4 border-t border-slate-100 pt-3">
+                                          <p className="mb-2 text-xs font-semibold text-slate-600">
+                                            Recorded Transactions
+                                          </p>
+
+                                          <div className="space-y-2">
+                                            {periodTransactions.map((transaction) => (
+                                              <div
+                                                key={transaction.id}
+                                                className="flex flex-col justify-between gap-1 text-xs sm:flex-row"
+                                              >
+                                                <span className="text-slate-500">
+                                                  {formatDate(transaction.payment_date)}
+                                                  {transaction.payment_reference
+                                                    ? ` · ${transaction.payment_reference}`
+                                                    : ''}
+                                                </span>
+                                                <span className="font-semibold text-[#1B365D]">
+                                                  {formatMoney(
+                                                    Number(transaction.amount),
+                                                    period.rate_currency
+                                                  )}
+                                                </span>
+                                              </div>
+                                            ))}
+                                          </div>
+                                        </div>
+                                      )}
+                                    </div>
+                                  )
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        </div>
                       )}
-                      Remove
-                    </button>
-                  </div>
-                )
+                    </div>
+                  )
+                }
               )}
 
-              {getInstructorAssignments(selectedInstructor.id).length ===
-                0 && (
+              {getInstructorAssignments(selectedInstructor.id).length === 0 && (
                 <p className="rounded-xl bg-[#F4F6F9] p-4 text-sm text-slate-500">
                   No courses have been assigned to this instructor yet.
                 </p>
